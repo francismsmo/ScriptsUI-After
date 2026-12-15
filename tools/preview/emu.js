@@ -593,7 +593,7 @@
     function layer(name, kind) {
       const L = Object.create((kind === "shape" ? ShapeLayer : kind === "text" ? TextLayer : kind === "camera" ? CameraLayer : kind === "light" ? LightLayer : AVLayer).prototype);
       Object.assign(L, { name, selected: false, enabled: true, threeDLayer: false, motionBlur: false, locked: false, parent: null, hasVideo: kind !== "audio", hasAudio: kind === "audio", nullLayer: kind === "null", adjustmentLayer: false, label: 0, containingComp: comp, groups: [], selectedProperties: [], source: { usedIn: [], remove() {} } });
-      L.property = function (k) { return this.groups.find((g) => g.name === k || g.matchName === k) || null; };
+      L.property = function (k) { return typeof k === "number" ? this.groups[k - 1] || null : this.groups.find((g) => g.name === k || g.matchName === k) || null; };
       const tg = group("Transform", "ADBE Transform Group", L);
       tg.props.push(prop("Anchor Point", "ADBE Anchor Point", [0, 0, 0], PVT.ThreeD_SPATIAL, tg), prop("Position", "ADBE Position", [960, 540], PVT.ThreeD_SPATIAL, tg), prop("Scale", "ADBE Scale", [100, 100, 100], PVT.ThreeD, tg), prop("Rotation", "ADBE Rotate Z", 0, PVT.OneD, tg), prop("Opacity", "ADBE Opacity", 100, PVT.OneD, tg));
       L.groups.push(tg, group("Effects", "ADBE Effect Parade", L), prop("Marker", "ADBE Marker", null, PVT.MARKER, L));

@@ -12,9 +12,11 @@
     - speed_curves.txt          (curvas)
     - expression_favorites.txt  (expressões)
 
-    Versão atual: v2.18 (mude SCRIPT_VERSION a cada alteração: 2.19, 2.20...)
+    Versão atual: v2.19 (mude SCRIPT_VERSION a cada alteração: 2.20, 2.21...)
     Histórico completo em CHANGELOG.md.
 
+    v2.19 - Botão BOUNCE nas Curvas: expressão de bounce (Elástico ou
+            Quique) na propriedade selecionada, com sliders de ajuste.
     v2.18 - Pronto para o After Effects 27.0 (2027). Avisos longos são
             encurtados (o alert do After 27 no Windows corta mensagens
             grandes) e o Batidas acha o comando de áudio em mais idiomas.
@@ -68,7 +70,7 @@
 (function MesmoTools(thisObj) {
 
     var SCRIPT_NAME = "Mesmo Tools";
-    var SCRIPT_VERSION = "2.18";
+    var SCRIPT_VERSION = "2.19";
     var suppressResizeSync = false;
     var lockedRatio = 16 / 9;
 
@@ -604,6 +606,32 @@
     })();
 
     // Resetar: seta circular.
+    // Bounce: bolinha quicando em arcos cada vez menores.
+    ICONS.bounce = function (g, x, y, s, c) {
+        var floor = y + s - 1.5;
+        var arcs = [[x + 1, x + s * 0.52, s * 0.78], [x + s * 0.52, x + s * 0.8, s * 0.38], [x + s * 0.8, x + s - 0.5, s * 0.16]];
+        var pen = uiPen(g, c, 1.4);
+
+        g.newPath();
+        for (var a = 0; a < arcs.length; a++) {
+            var x0 = arcs[a][0];
+            var x1 = arcs[a][1];
+            var hgt = arcs[a][2];
+            for (var i = 0; i <= 8; i++) {
+                var t = i / 8;
+                var px = x0 + (x1 - x0) * t;
+                var py = floor - hgt * 4 * t * (1 - t);
+                if (a === 0 && i === 0) g.moveTo(px, py);
+                else g.lineTo(px, py);
+            }
+        }
+        g.strokePath(pen);
+
+        g.newPath();
+        g.ellipsePath(x + s * 0.5 - 2.5, floor - 5, 5, 5);
+        g.fillPath(uiBrush(g, c));
+    };
+
     ICONS.reset = function (g, x, y, s, c) {
         var cx = x + s / 2;
         var cy = y + s / 2 + 0.5;
@@ -4886,6 +4914,161 @@
     // Tudo ao vivo: escolher uma curva no dropdown, arrastar as alças ou
     // digitar os valores já muda as keyframes selecionadas na timeline.
 
+    // ---------- bounce ----------
+
+    var BOUNCE_TAG = "// Mesmo Tools - Bounce";
+
+    // Sliders de cada tipo: [nome, valor inicial]. Os nomes vão para a expressão.
+    var BOUNCE_ELASTIC_SLIDERS = [
+        ["Bounce Amplitude", 8],
+        ["Bounce Frequência", 2.5],
+        ["Bounce Decaimento", 5]
+    ];
+    var BOUNCE_BALL_SLIDERS = [
+        ["Quique Elasticidade", 70],
+        ["Quique Duração", 8],
+        ["Quique Máximo", 8]
+    ];
+
+    function bounceExpression(kind) {
+        var S = kind === "ball" ? BOUNCE_BALL_SLIDERS : BOUNCE_ELASTIC_SLIDERS;
+        var fx = function (i) { return "effect(\"" + S[i][0] + "\")(\"Slider\")"; };
+
+        // Acha a última keyframe antes do tempo atual.
+        var head =
+            BOUNCE_TAG + (kind === "ball" ? " (quique)" : " (elástico)") + "\n" +
+            "var n = 0;\n" +
+            "if (numKeys > 0) {\n" +
+            "    n = nearestKey(time).index;\n" +
+            "    if (key(n).time > time) n--;\n" +
+            "}\n";
+
+        if (kind !== "ball") {
+            // Passa do ponto depois da keyframe e balança até parar.
+            return head +
+                "var amp = " + fx(0) + " / 100;\n" +
+                "var freq = " + fx(1) + ";\n" +
+                "var decay = " + fx(2) + ";\n" +
+                "var t = n > 0 ? time - key(n).time : 0;\n" +
+                "if (n > 0 && t > 0) {\n" +
+                "    var v = velocityAtTime(key(n).time - thisComp.frameDuration / 10);\n" +
+                "    value + v * amp * Math.sin(freq * t * 2 * Math.PI) / Math.exp(decay * t);\n" +
+                "} else {\n" +
+                "    value;\n" +
+                "}";
+        }
+
+        // Bate no valor da keyframe e quica de volta, sem passar do ponto.
+        return head +
+            "var e = Math.max(0, Math.min(0.99, " + fx(0) + " / 100));\n" +
+            "var dur = Math.max(1, " + fx(1) + ") * thisComp.frameDuration;\n" +
+            "var nMax = Math.max(1, Math.round(" + fx(2) + "));\n" +
+            "if (n > 0 && time > key(n).time) {\n" +
+            "    var t = time - key(n).time;\n" +
+            "    var v = -velocityAtTime(key(n).time - 0.001) * e;\n" +
+            "    var vl = length(v);\n" +
+            "    var vu = (value instanceof Array) ? (vl > 0 ? normalize(v) : v * 0) : (v < 0 ? -1 : 1);\n" +
+            "    var tCur = 0;\n" +
+            "    var segDur = dur;\n" +
+            "    var g = vl > 0 ? 2 * vl / segDur : 1;\n" +
+            "    var tNext = segDur;\n" +
+            "    var nb = 1;\n" +
+            "    while (tNext < t && nb <= nMax) {\n" +
+            "        vl *= e;\n" +
+            "        segDur *= e;\n" +
+            "        tCur = tNext;\n" +
+            "        tNext += segDur;\n" +
+            "        nb++;\n" +
+            "    }\n" +
+            "    if (nb <= nMax) {\n" +
+            "        var d = t - tCur;\n" +
+            "        value + vu * d * (vl - g * d / 2);\n" +
+            "    } else {\n" +
+            "        value;\n" +
+            "    }\n" +
+            "} else {\n" +
+            "    value;\n" +
+            "}";
+    }
+
+    function isBounceExpression(code) {
+        return String(code).indexOf(BOUNCE_TAG) === 0;
+    }
+
+    /*
+        Coloca o bounce nas propriedades selecionadas e cria os sliders na camada.
+        Devolve {applied, noKeys, errors}.
+    */
+    function applyBounce(kind) {
+        var res = {applied: 0, noKeys: 0, errors: []};
+        var props = collectSelectedExpressionProperties();
+        var S = kind === "ball" ? BOUNCE_BALL_SLIDERS : BOUNCE_ELASTIC_SLIDERS;
+        var code = bounceExpression(kind);
+        var refs = [];
+        var i;
+
+        if (props.length === 0) return null;
+
+        // Adicionar efeitos invalida as referências: guarda o caminho de cada propriedade.
+        for (i = 0; i < props.length; i++) {
+            try { refs.push(propertyPath(props[i])); } catch (eRef) {}
+        }
+
+        for (i = 0; i < refs.length; i++) {
+            var layer = refs[i].layer;
+            for (var k = 0; k < S.length; k++) {
+                try {
+                    if (ensureSliderControl(layer, S[k][0])) {
+                        layer.property("ADBE Effect Parade").property(S[k][0]).property(1).setValue(S[k][1]);
+                    }
+                } catch (eFx) {}
+            }
+        }
+
+        for (i = 0; i < refs.length; i++) {
+            var p = null;
+            var label = "Propriedade";
+
+            try {
+                p = resolvePropertyPath(refs[i]);
+                label = refs[i].layer.name + " › " + p.name;
+            } catch (eRes) {}
+
+            if (!p) continue;
+
+            try {
+                p.expression = code;
+                res.applied++;
+                if (p.numKeys < 2) res.noKeys++;
+
+                var err = "";
+                try { err = p.expressionError; } catch (eE) {}
+                if (err) res.errors.push(label + ": " + err);
+            } catch (eSet) {
+                res.errors.push(label + ": " + eSet.toString().replace("Error: ", ""));
+            }
+        }
+
+        return res;
+    }
+
+    // Tira o bounce (só as expressões criadas por este botão).
+    function removeBounce() {
+        var props = collectSelectedExpressionProperties();
+        var removed = 0;
+
+        for (var i = 0; i < props.length; i++) {
+            try {
+                if (isBounceExpression(props[i].expression)) {
+                    props[i].expression = "";
+                    removed++;
+                }
+            } catch (e) {}
+        }
+
+        return props.length ? removed : -1;
+    }
+
     function buildCurvesTab(tab) {
         tab.orientation = "column";
         tab.alignChildren = ["fill", "top"];
@@ -5150,6 +5333,68 @@
 
         var cbLive = uiFlex(tab.add("checkbox", undefined, "Ao vivo nas keyframes selecionadas"));
         cbLive.value = loadSetting("curvesLive", "1") === "1";
+
+        // ----- bounce -----
+        var bounceRow = tab.add("group");
+        bounceRow.orientation = "row";
+        bounceRow.alignment = ["fill", "top"];
+        bounceRow.alignChildren = ["left", "center"];
+        bounceRow.spacing = 3;
+
+        var ddBounce = bounceRow.add("dropdownlist", undefined, ["Elástico", "Quique"]);
+        ddBounce.preferredSize.width = 84;
+        ddBounce.selection = loadSetting("bounceKind", "elastic") === "ball" ? 1 : 0;
+        ddBounce.helpTip = "Elástico: passa do ponto e balança até parar.\nQuique: bate no valor final e quica de volta, como uma bola.";
+        ddBounce.onChange = function () {
+            if (ddBounce.selection) saveSetting("bounceKind", ddBounce.selection.index === 1 ? "ball" : "elastic");
+        };
+
+        var btnBounce = uiIconButton(bounceRow, {icon: "bounce", label: "BOUNCE", primary: true,
+            tip: "Coloca a expressão de bounce na propriedade selecionada (Scale, Position, Rotation, Opacity, efeitos…) e cria os sliders de ajuste na camada"});
+        uiFlex(btnBounce, 60);
+        btnBounce.alignment = ["fill", "center"];
+
+        var btnUnbounce = uiIconButton(bounceRow, {icon: "trash", tip: "Tirar o bounce das propriedades selecionadas"});
+
+        btnBounce.onClick = function () {
+            var kind = ddBounce.selection && ddBounce.selection.index === 1 ? "ball" : "elastic";
+            var res;
+
+            app.beginUndoGroup("Mesmo Tools - Bounce");
+            try {
+                res = applyBounce(kind);
+            } finally {
+                app.endUndoGroup();
+            }
+
+            if (!res) {
+                uiAlert("Selecione a propriedade que vai ter o bounce (Scale, Position, Rotation…).");
+                return;
+            }
+
+            status.text = "Bounce " + (kind === "ball" ? "quique" : "elástico") + " em " + res.applied + " propriedade(s)" +
+                (res.noKeys ? " | " + res.noKeys + " com menos de 2 keyframes (o bounce precisa de movimento chegando na key)" : "") + ".";
+
+            if (res.errors.length) uiAlert("A expressão deu erro em:\n" + res.errors.join("\n"));
+        };
+
+        btnUnbounce.onClick = function () {
+            var n;
+
+            app.beginUndoGroup("Mesmo Tools - Tirar bounce");
+            try {
+                n = removeBounce();
+            } finally {
+                app.endUndoGroup();
+            }
+
+            if (n < 0) {
+                uiAlert("Selecione as propriedades que têm o bounce.");
+                return;
+            }
+
+            status.text = n ? "Bounce removido de " + n + " propriedade(s). Os sliders continuam na camada." : "Nenhuma propriedade selecionada tinha o bounce.";
+        };
 
         var status = addStatus(tab, "Selecione keyframes e mexa no editor.");
 

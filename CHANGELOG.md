@@ -1,7 +1,14 @@
 # Mesmo Tools — histórico de versões
 
-A versão aparece no canto do cabeçalho do painel (ex.: `v2.18`). Cada alteração sobe o número: 2.13 → 2.14 → 2.15...
+A versão aparece no canto do cabeçalho do painel (ex.: `v2.19`). Cada alteração sobe o número: 2.13 → 2.14 → 2.15...
 A versão em inglês (`MesmoTools_EN.jsx`) tem sempre o mesmo número da portuguesa.
+
+## v2.19 — 15/12/2026
+- **Bounce** (aba Animação, embaixo do editor de curvas): selecione a propriedade (Scale, Position, Rotation, Opacity, parâmetro de efeito…) e clique em **BOUNCE**. Funciona em várias propriedades e camadas de uma vez.
+  - **Elástico:** depois de cada keyframe a propriedade passa do ponto e balança até parar. Sliders na camada: *Bounce Amplitude*, *Bounce Frequência* e *Bounce Decaimento*.
+  - **Quique:** bate no valor da keyframe e quica de volta, como uma bola, sem passar do ponto. Sliders: *Quique Elasticidade* (quanto sobra a cada quique), *Quique Duração* (frames do primeiro quique) e *Quique Máximo* (número de quiques).
+  - O bounce usa a velocidade que chega na keyframe: precisa de pelo menos 2 keys com movimento.
+  - A lixeira ao lado tira o bounce das propriedades selecionadas (só as expressões criadas por esse botão; os sliders ficam).
 
 ## v2.18 — 09/11/2026
 - **After Effects 27.0 (2027):** revisado para a versão nova. A Adobe não mudou nada no ExtendScript/ScriptUI que o painel usa, então tudo continua igual. Dois ajustes de segurança:

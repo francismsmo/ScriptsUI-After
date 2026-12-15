@@ -2,7 +2,7 @@
 
 Um painel só (`MesmoTools.jsx`) com tudo o que eu uso no dia a dia para acelerar o After Effects.
 
-**Versão atual: v2.18** (testada para o After Effects 2024 a 2027 / 27.0) — o número aparece no cabeçalho do painel. Veja o que mudou em cada versão no [CHANGELOG](CHANGELOG.md).
+**Versão atual: v2.19** (testada para o After Effects 2024 a 2027 / 27.0) — o número aparece no cabeçalho do painel. Veja o que mudou em cada versão no [CHANGELOG](CHANGELOG.md).
 
 > **English:** `MesmoTools_EN.jsx` is the same panel with the whole interface in English. Install it the same way. See [English version](#english-version) below.
 
@@ -21,7 +21,7 @@ As cores ficam todas em `THEME`, no começo do arquivo (o destaque padrão é li
 
 | Ferramenta | O que faz |
 |---|---|
-| **Curvas** | Biblioteca de curvas de velocidade num dropdown (favoritas no topo, depois por categoria) e três modos: **Clássico** (easy ease com influência ajustável), **Valor** e **Velocidade** (editor ao vivo): escolher uma curva, arrastar as alças ou digitar os valores já muda as keyframes selecionadas na timeline. Salve, favorite, exclua e resete suas curvas. |
+| **Curvas** | Biblioteca de curvas de velocidade num dropdown (favoritas no topo, depois por categoria) e três modos: **Clássico** (easy ease com influência ajustável), **Valor** e **Velocidade** (editor ao vivo): escolher uma curva, arrastar as alças ou digitar os valores já muda as keyframes selecionadas na timeline. Salve, favorite, exclua e resete suas curvas. Botão **BOUNCE** (Elástico ou Quique) coloca bounce na propriedade selecionada, com sliders de ajuste. |
 | **Criar** | Uma linha de ícones para criar Texto, Adjustment Layer, Null, Sólido (com seletor de cor), Shape, Câmera e Luz na comp aberta, logo acima da camada selecionada. **Null na Position:** selecione uma ou mais camadas (não precisa abrir a Position) e ele cria um único null que controla a Position de todas. O nome segue `NomeDaCamada-position-null`. |
 | **Anchor Point** | Grade 3×3: move o Anchor Point para uma quina, borda ou o centro das camadas selecionadas sem tirá-las do lugar. |
 | **Align** | Alinha as camadas selecionadas na seleção ou na composição (esquerda, centro, direita, topo, meio, base) e distribui 3 ou mais camadas com o mesmo espaço, como o painel Align do After. Animações de Position são deslocadas inteiras. |
@@ -82,6 +82,7 @@ As curvas são guardadas como **cubic-bezier** (`x1, y1, x2, y2`), o mesmo forma
   - **>** Saída: influência do lado que sai.
   - **×** Ambos: mesma influência nos dois lados (ajusta os outros dois sliders junto).
   - O slider aplica ao vivo enquanto você arrasta; o campo aceita de 0,1 a 100; o botão da direita de cada linha reaplica nas keys selecionadas.
+- **Bounce:** selecione a propriedade (Scale, Position, Rotation, Opacity, efeitos…) e clique em **BOUNCE**. *Elástico* passa do ponto e balança até parar; *Quique* bate no valor da keyframe e volta, como uma bola. A expressão cria os sliders na camada (amplitude, frequência e decaimento, ou elasticidade, duração do primeiro quique em frames e número de quiques). Precisa de 2 keys com movimento. A lixeira ao lado tira o bounce.
 - **Aplicar ao vivo:** desmarque se quiser só desenhar a curva sem mexer nas keys.
 - Cada atualização entra no Undo; enquanto você arrasta, o After registra alguns passos por segundo.
 
