@@ -32,7 +32,7 @@ HEADER_EN = '''/*
     CHANGELOG.md).
 
     Tabs:
-    - Animation = Curves + Explode (on the same screen)
+    - Animation = Curves + Explode + Font Randomizer (on the same screen)
     - Layers = Create + Anchor Point + Extract + Beats
     - Comps = Settings + Duplicate + 3D / Blur (on the same screen)
     - Expressions: ready-made shortcuts + your favorite expressions
@@ -525,6 +525,35 @@ TR = {
     "Bounce removido de ": "Bounce removed from ",
     " propriedade(s). Os sliders continuam na camada.": " property(ies). The sliders stay on the layer.",
     "Nenhuma propriedade selecionada tinha o bounce.": "None of the selected properties had the bounce.",
+    # ---- v2.20 (font randomizer)
+    "Curvas de velocidade + Explode de texto + Font Randomizer": "Speed curves + text Explode + Font Randomizer",
+    "camada bloqueada.": "locked layer.",
+    "o Source Text tem uma expressão.": "Source Text has an expression.",
+    "texto em caixa não é suportado (use texto de clique).": "paragraph (box) text is not supported (use point text).",
+    "camada sem texto.": "layer has no text.",
+    " já tem keyframes de Source Text. Substituir por fontes aleatórias?\\n(o Limpar não traz essas keyframes de volta, só o Ctrl+Z)": " already has Source Text keyframes. Replace them with random fonts?\\n(Clear does not bring those keyframes back, only Ctrl+Z does)",
+    " tem uma expressão no Anchor Point. Substituir?\\n(o Limpar devolve a expressão)": " has an expression on the Anchor Point. Replace it?\\n(Clear restores the expression)",
+    "pulada.": "skipped.",
+    "não consegui medir a letra.": "could not measure the text.",
+    "nenhuma fonte serve para esse texto.": "no font works for this text.",
+    "Frames:": "Frames:",
+    "Quantos frames cada fonte fica na tela": "How many frames each font stays on screen",
+    "Variações:": "Variations:",
+    "Quantas fontes diferentes sortear": "How many different fonts to pick",
+    "Loop até o fim": "Loop to the end",
+    "Repete as variações até o fim da camada": "Repeats the variations until the end of the layer",
+    "Voltar à original": "Back to original",
+    "Depois da última variação volta para a fonte original.\\nCom o loop ligado, ela aparece no fim de cada ciclo.": "Goes back to the original font after the last variation.\\nWith the loop on, it shows at the end of each cycle.",
+    "Sorteia fontes nas camadas de texto selecionadas, a partir do início de cada camada. Clicar de novo faz outro sorteio.": "Picks random fonts for the selected text layers, starting at each layer's in point. Click again for a new pick.",
+    "Limpar: tira as variações e devolve a fonte, o tamanho e o Anchor Point originais": "Clear: removes the variations and restores the original font, size and Anchor Point",
+    " camada(s), ": " layer(s), ",
+    " keyframe(s).": " keyframe(s).",
+    " Só achei ": " Only found ",
+    " fonte(s).": " font(s).",
+    "Camadas puladas:\\n": "Skipped layers:\\n",
+    "Mesmo Tools - Limpar fontes": "Mesmo Tools - Clear fonts",
+    " camada(s) com a fonte original de volta.": " layer(s) back to the original font.",
+    "Nenhuma camada selecionada tinha variações.": "No selected layer had variations.",
 }
 
 # Nomes do After que NÃO podem ser traduzidos (procurados no After em PT).

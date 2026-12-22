@@ -8,7 +8,7 @@
     CHANGELOG.md).
 
     Tabs:
-    - Animation = Curves + Explode (on the same screen)
+    - Animation = Curves + Explode + Font Randomizer (on the same screen)
     - Layers = Create + Anchor Point + Extract + Beats
     - Comps = Settings + Duplicate + 3D / Blur (on the same screen)
     - Expressions: ready-made shortcuts + your favorite expressions
@@ -22,7 +22,7 @@
 (function MesmoTools(thisObj) {
 
     var SCRIPT_NAME = "Mesmo Tools";
-    var SCRIPT_VERSION = "2.19";
+    var SCRIPT_VERSION = "2.20";
     var suppressResizeSync = false;
     var lockedRatio = 16 / 9;
 
@@ -2626,6 +2626,416 @@
                     " original layer(s) were kept so you don't lose the text."
                 );
             }
+        };
+    }
+
+    // ================================================================
+    // FONT RANDOMIZER — troca a fonte do texto a cada X frames
+    // Cada fonte é medida (sourceRectAtTime) e o tamanho corrigido, para a
+    // letra ficar sempre com a mesma altura em pixels da original. Uma
+    // expressão no Anchor Point mantém o centro da letra no lugar.
+    // FONT_MARK e FONT_EXPR_TAG são os mesmos do script avulso
+    // "Font Randomizer.jsx": o Limpar também desfaz o que ele criou.
+    // ================================================================
+
+    var FONT_MARK = "[FontRandomizer]";
+    var FONT_EXPR_TAG = "// FontRandomizer";
+    var FONT_MAX_VARIATIONS = 500;
+
+    // Fontes de símbolo/ícone, que não desenham letras.
+    var FONT_SYMBOL_RE = /wingding|webding|symbol|marlett|dingbat|mdl2|fluent icons|emoji|bookshelf|mt extra|font ?awesome|material icons|ornament|\bicons?\b/i;
+
+    // Usada só quando o After não tem app.fonts (antes do 2024).
+    var FONT_FALLBACK = [
+        "ArialMT", "Arial-BoldMT", "Arial-ItalicMT", "Arial-Black",
+        "TimesNewRomanPSMT", "TimesNewRomanPS-BoldMT", "TimesNewRomanPS-ItalicMT",
+        "Georgia", "Georgia-Bold", "Georgia-Italic",
+        "Verdana", "Verdana-Bold", "Tahoma", "Tahoma-Bold",
+        "TrebuchetMS", "TrebuchetMS-Bold", "CourierNewPSMT", "CourierNewPS-BoldMT",
+        "Impact", "ComicSansMS", "ComicSansMS-Bold",
+        "SegoeUI", "SegoeUI-Bold", "SegoeUI-Black", "SegoeUI-Light", "SegoePrint", "SegoeScript",
+        "Calibri", "Calibri-Bold", "Cambria", "Cambria-Bold", "Candara", "Candara-Bold",
+        "Consolas", "Consolas-Bold", "Constantia", "Constantia-Bold", "Corbel", "Corbel-Bold",
+        "FranklinGothic-Medium", "PalatinoLinotype-Roman", "PalatinoLinotype-Bold",
+        "Gabriola", "LucidaConsole", "Bahnschrift", "InkFree", "Ebrima", "Gadugi",
+        "SitkaText", "SitkaText-Bold", "Sylfaen", "MVBoli", "LeelawadeeUI", "NirmalaUI"
+    ];
+
+    function fontAnchorProp(layer) {
+        return layer.property("ADBE Transform Group").property("ADBE Anchor Point");
+    }
+
+    function fontMeasure(layer, t) {
+        var r = layer.sourceRectAtTime(t, false);
+        return {
+            w: r.width,
+            h: r.height,
+            cx: r.left + r.width / 2,
+            cy: r.top + r.height / 2
+        };
+    }
+
+    function fontRemoveKeys(prop) {
+        for (var k = prop.numKeys; k >= 1; k--) prop.removeKey(k);
+    }
+
+    // ---- fonte, tamanho e expressão originais, guardados no comentário da camada
+
+    function fontCommentLines(layer) {
+        return String(layer.comment || "").split(/\r\n|\r|\n/);
+    }
+
+    function fontReadMark(layer) {
+        var lines = fontCommentLines(layer);
+        for (var i = 0; i < lines.length; i++) {
+            if (lines[i].indexOf(FONT_MARK) !== 0) continue;
+
+            var data = {};
+            var pairs = lines[i].substr(FONT_MARK.length).split("&");
+            for (var p = 0; p < pairs.length; p++) {
+                var kv = pairs[p].split("=");
+                if (kv.length === 2) data[kv[0]] = decodeURIComponent(kv[1]);
+            }
+            return {
+                font: data.font,
+                size: parseFloat(data.size),
+                expr: data.expr || "",
+                exprOn: data.exprOn === "1"
+            };
+        }
+        return null;
+    }
+
+    function fontStripMark(layer) {
+        var lines = fontCommentLines(layer);
+        var out = [];
+        for (var i = 0; i < lines.length; i++) {
+            if (lines[i].indexOf(FONT_MARK) !== 0) out.push(lines[i]);
+        }
+        layer.comment = out.join("\n").replace(/\n+$/, "");
+    }
+
+    function fontWriteMark(layer, font, size, expr, exprOn) {
+        fontStripMark(layer);
+        var line = FONT_MARK +
+            "font=" + encodeURIComponent(font) +
+            "&size=" + encodeURIComponent(String(size)) +
+            "&expr=" + encodeURIComponent(expr || "") +
+            "&exprOn=" + (exprOn ? "1" : "0");
+        var c = String(layer.comment || "");
+        layer.comment = c.length ? (c + "\n" + line) : line;
+    }
+
+    // Nomes PostScript instalados, já sem símbolos, ausentes e a fonte original.
+    // O teste de glifo fica para a hora do sorteio (é lento com muitas fontes).
+    function fontCandidates(excludePS) {
+        var list = [];
+        var seen = {};
+        var groups = null;
+        try { groups = app.fonts.allFonts; } catch (e) {}
+
+        for (var g = 0; groups && g < groups.length; g++) {
+            var grp = groups[g];
+            var items = (grp && grp.postScriptName === undefined && grp.length !== undefined) ? grp : [grp];
+
+            for (var f = 0; f < items.length; f++) {
+                try {
+                    var fo = items[f];
+                    var ps = fo.postScriptName;
+                    if (fo.isSubstitute || !ps || ps === excludePS || seen["_" + ps]) continue;
+                    if (ps.charAt(0) === "@") continue; // fontes verticais do Windows
+                    if (FONT_SYMBOL_RE.test(String(fo.familyName || "")) || FONT_SYMBOL_RE.test(ps)) continue;
+                    seen["_" + ps] = true;
+                    list.push({ps: ps, obj: fo});
+                } catch (e2) {}
+            }
+        }
+
+        if (!list.length) {
+            for (var i = 0; i < FONT_FALLBACK.length; i++) {
+                if (FONT_FALLBACK[i] !== excludePS) list.push({ps: FONT_FALLBACK[i], obj: null});
+            }
+        }
+
+        for (var n = list.length - 1; n > 0; n--) {
+            var j = Math.floor(Math.random() * (n + 1));
+            var tmp = list[n];
+            list[n] = list[j];
+            list[j] = tmp;
+        }
+        return list;
+    }
+
+    function fontHasGlyphs(fontObj, chars) {
+        try {
+            if (fontObj && typeof fontObj.hasGlyphsFor === "function") return !!fontObj.hasGlyphsFor(chars);
+        } catch (e) {}
+        return true; // sem como saber: a medição decide
+    }
+
+    function clearFontLayer(layer) {
+        var info = fontReadMark(layer);
+        if (!info) return false;
+
+        var st = getSourceTextProp(layer);
+        var anchor = fontAnchorProp(layer);
+
+        fontRemoveKeys(st);
+        var d = st.value;
+        d.font = info.font;
+        d.fontSize = info.size;
+        st.setValue(d);
+
+        if (String(anchor.expression).indexOf(FONT_EXPR_TAG) === 0) {
+            anchor.expression = info.expr;
+            if (info.expr) anchor.expressionEnabled = info.exprOn;
+        }
+
+        fontStripMark(layer);
+        return true;
+    }
+
+    // Devolve {fonts, keys} ou lança Error com o motivo de ter pulado a camada.
+    function randomizeFontLayer(layer, comp, opts) {
+        var st = getSourceTextProp(layer);
+        var anchor = fontAnchorProp(layer);
+        var start = layer.inPoint;
+
+        if (layer.locked) throw new Error("locked layer.");
+        if (st.expression && st.expressionEnabled) {
+            throw new Error("Source Text has an expression.");
+        }
+
+        var already = !!fontReadMark(layer);
+        var doc = already || !st.numKeys ? st.value : st.valueAtTime(start, false);
+
+        if (doc.boxText) throw new Error("paragraph (box) text is not supported (use point text).");
+        var chars = String(doc.text).replace(/[\s\u0003]/g, "");
+        if (!chars.length) throw new Error("layer has no text.");
+
+        if (already) {
+            clearFontLayer(layer); // novo sorteio, a partir da fonte original
+        } else {
+            if (st.numKeys > 0 && !confirm(
+                "\"" + layer.name + "\"" + " already has Source Text keyframes. Replace them with random fonts?\n(Clear does not bring those keyframes back, only Ctrl+Z does)"
+            )) throw new Error("skipped.");
+
+            if (anchor.expression && !confirm(
+                "\"" + layer.name + "\"" + " has an expression on the Anchor Point. Replace it?\n(Clear restores the expression)"
+            )) throw new Error("skipped.");
+
+            if (st.numKeys > 0) {
+                fontRemoveKeys(st);
+                st.setValue(doc);
+            }
+        }
+
+        doc = st.value;
+        var origFont = doc.font;
+        var origSize = doc.fontSize;
+        var m0 = fontMeasure(layer, start);
+        if (m0.h <= 0.0001) throw new Error("could not measure the text.");
+
+        // Gravado antes de mexer: se algo falhar no meio, dá para desfazer.
+        fontWriteMark(layer, origFont, origSize, anchor.expression, anchor.expressionEnabled);
+
+        try {
+            var list = fontCandidates(origFont);
+            var chosen = [];
+
+            for (var i = 0; i < list.length && chosen.length < opts.count; i++) {
+                if (!fontHasGlyphs(list[i].obj, chars)) continue;
+
+                try {
+                    doc.font = list[i].ps;
+                    doc.fontSize = origSize;
+                    st.setValue(doc);
+                    if (st.value.font !== list[i].ps) continue; // não instalada
+
+                    var size = origSize;
+                    var ok = true;
+
+                    // 1ª medida acha o tamanho; a 2ª corrige o arredondamento.
+                    for (var pass = 0; pass < 2 && ok; pass++) {
+                        var m = fontMeasure(layer, start);
+                        ok = m.h > 0.5 && m.w > 0.5;
+                        if (!ok) break;
+                        size = size * (m0.h / m.h);
+                        ok = size >= 0.1 && size <= 1296; // limites do After
+                        if (!ok) break;
+                        doc.fontSize = size;
+                        st.setValue(doc);
+                    }
+
+                    if (ok) chosen.push({font: list[i].ps, size: size});
+                } catch (eFont) {}
+            }
+
+            if (!chosen.length) throw new Error("no font works for this text.");
+
+            var fonts = chosen.length;
+            if (opts.back) chosen.push({font: origFont, size: origSize});
+
+            doc.font = origFont;
+            doc.fontSize = origSize;
+            st.setValue(doc);
+
+            var step = opts.frames * comp.frameDuration;
+            var total = chosen.length;
+            if (opts.loop) {
+                total = Math.max(1, Math.ceil((layer.outPoint - start) / step - 0.001));
+            }
+
+            // Keyframes de Source Text são sempre hold.
+            for (var k = 0; k < total; k++) {
+                var item = chosen[k % chosen.length];
+                doc.font = item.font;
+                doc.fontSize = item.size;
+                st.setValueAtTime(start + k * step, doc);
+            }
+
+            anchor.expression =
+                FONT_EXPR_TAG + " (Mesmo Tools)\n" +
+                "var r = sourceRectAtTime(time, false);\n" +
+                "var dx = r.left + r.width / 2 - (" + m0.cx.toFixed(4) + ");\n" +
+                "var dy = r.top + r.height / 2 - (" + m0.cy.toFixed(4) + ");\n" +
+                "value.length > 2 ? [value[0] + dx, value[1] + dy, value[2]] : [value[0] + dx, value[1] + dy];";
+            anchor.expressionEnabled = true;
+
+            return {fonts: fonts, keys: total};
+        } catch (e) {
+            try { clearFontLayer(layer); } catch (eClear) {}
+            throw e;
+        }
+    }
+
+    function buildFontTab(tab) {
+        tab.orientation = "column";
+        tab.alignChildren = ["fill", "top"];
+        tab.spacing = 4;
+        tab.margins = [0, 3, 0, 0];
+
+        var numRow = tab.add("group");
+        numRow.orientation = "row";
+        numRow.alignChildren = ["left", "center"];
+        numRow.spacing = 4;
+
+        uiLabel(numRow, "Frames:");
+        var txtFrames = numRow.add("edittext", undefined, loadSetting("fontFrames", "2"));
+        txtFrames.characters = 4;
+        txtFrames.helpTip = "How many frames each font stays on screen";
+
+        uiLabel(numRow, "Variations:");
+        var txtCount = numRow.add("edittext", undefined, loadSetting("fontCount", "8"));
+        txtCount.characters = 4;
+        txtCount.helpTip = "How many different fonts to pick";
+
+        var optRow = tab.add("group");
+        optRow.orientation = "row";
+        optRow.alignChildren = ["fill", "center"];
+        optRow.spacing = 8;
+
+        var cbLoop = uiFlex(optRow.add("checkbox", undefined, "Loop to the end"));
+        cbLoop.value = loadSetting("fontLoop", "0") === "1";
+        cbLoop.helpTip = "Repeats the variations until the end of the layer";
+
+        var cbBack = uiFlex(optRow.add("checkbox", undefined, "Back to original"));
+        cbBack.value = loadSetting("fontBack", "1") === "1";
+        cbBack.helpTip = "Goes back to the original font after the last variation.\nWith the loop on, it shows at the end of each cycle.";
+
+        var btnRow = tab.add("group");
+        btnRow.orientation = "row";
+        btnRow.alignChildren = ["fill", "center"];
+        btnRow.spacing = 4;
+
+        var btnGo = uiIconButton(btnRow, {icon: "text", label: "RANDOMIZE FONT", primary: true, height: 24,
+            tip: "Picks random fonts for the selected text layers, starting at each layer's in point. Click again for a new pick."});
+        btnGo.alignment = ["fill", "center"];
+        var btnClear = uiIconButton(btnRow, {icon: "trash", height: 24,
+            tip: "Clear: removes the variations and restores the original font, size and Anchor Point"});
+        btnClear.alignment = ["right", "center"];
+
+        var status = addStatus(tab, "Select one or more text layers.");
+
+        function readInt(field, fallback, max) {
+            var v = parseInt(field.text, 10);
+            if (isNaN(v) || v < 1) v = fallback;
+            v = Math.min(v, max);
+            field.text = String(v);
+            return v;
+        }
+
+        // Roda fn em cada camada de texto selecionada; uma falha não para as outras.
+        function eachTextLayer(undoName, fn) {
+            var comp = activeCompOrAlert();
+            if (!comp) return null;
+
+            var layers = [];
+            var sel = comp.selectedLayers;
+            for (var i = 0; i < sel.length; i++) {
+                if (isTextLayer(sel[i])) layers.push(sel[i]);
+            }
+            if (!layers.length) {
+                uiAlert("No text layer selected.");
+                return null;
+            }
+
+            var problems = [];
+            app.beginUndoGroup(undoName);
+            try {
+                for (i = 0; i < layers.length; i++) {
+                    try {
+                        fn(layers[i], comp);
+                    } catch (e) {
+                        problems.push(layers[i].name + ": " + e.toString().replace("Error: ", ""));
+                    }
+                }
+            } finally {
+                app.endUndoGroup();
+            }
+            return problems;
+        }
+
+        btnGo.onClick = function () {
+            var opts = {
+                frames: readInt(txtFrames, 2, 9999),
+                count: readInt(txtCount, 8, FONT_MAX_VARIATIONS),
+                loop: cbLoop.value,
+                back: cbBack.value
+            };
+            saveSetting("fontFrames", opts.frames);
+            saveSetting("fontCount", opts.count);
+            saveSetting("fontLoop", opts.loop ? "1" : "0");
+            saveSetting("fontBack", opts.back ? "1" : "0");
+
+            var done = 0;
+            var keys = 0;
+            var fewest = opts.count;
+
+            var problems = eachTextLayer("Mesmo Tools - Font Randomizer", function (layer, comp) {
+                var r = randomizeFontLayer(layer, comp, opts);
+                done++;
+                keys += r.keys;
+                fewest = Math.min(fewest, r.fonts);
+            });
+            if (!problems) return;
+
+            status.text = done + " layer(s), " + keys + " keyframe(s)." +
+                (done && fewest < opts.count ? " Only found " + fewest + " font(s)." : "");
+            if (problems.length) uiAlert("Skipped layers:\n" + problems.join("\n"));
+        };
+
+        btnClear.onClick = function () {
+            var done = 0;
+            var problems = eachTextLayer("Mesmo Tools - Clear fonts", function (layer) {
+                if (clearFontLayer(layer)) done++;
+            });
+            if (!problems) return;
+
+            status.text = done
+                ? done + " layer(s) back to the original font."
+                : "No selected layer had variations.";
+            if (problems.length) uiAlert("Skipped layers:\n" + problems.join("\n"));
         };
     }
 
@@ -7176,10 +7586,11 @@
         // tempo: lado a lado quando o painel é largo, empilhadas quando é estreito.
         var GROUPS = [
             {
-                label: "Animation", abbr: "Anim", tip: "Speed curves + text Explode",
+                label: "Animation", abbr: "Anim", tip: "Speed curves + text Explode + Font Randomizer",
                 tools: [
                     {label: "Curves", build: buildCurvesTab, width: 330},
-                    {label: "Explode", build: buildExplodeTab, width: 290}
+                    {label: "Explode", build: buildExplodeTab, width: 290},
+                    {label: "Font Randomizer", build: buildFontTab, width: 250}
                 ]
             },
             {

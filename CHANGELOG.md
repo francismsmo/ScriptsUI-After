@@ -1,7 +1,16 @@
 # Mesmo Tools — histórico de versões
 
-A versão aparece no canto do cabeçalho do painel (ex.: `v2.19`). Cada alteração sobe o número: 2.13 → 2.14 → 2.15...
+A versão aparece no canto do cabeçalho do painel (ex.: `v2.20`). Cada alteração sobe o número: 2.13 → 2.14 → 2.15...
 A versão em inglês (`MesmoTools_EN.jsx`) tem sempre o mesmo número da portuguesa.
+
+## v2.20 — 22/12/2026
+- **Font Randomizer** (aba Animação, junto de Curvas e Explode): selecione camadas de texto e clique em **RANDOMIZE FONT**. A fonte troca a cada X frames, a partir do início da camada.
+  - Toda fonte fica com a **mesma altura em pixels** da original, e o centro da letra não sai do lugar (expressão no Anchor Point; Position animada continua funcionando).
+  - Ajustes: frames por variação, número de variações, **Loop até o fim** da camada e **Voltar à original**.
+  - Clicar de novo faz outro sorteio. A lixeira (Limpar) devolve a fonte, o tamanho e o Anchor Point originais; também desfaz camadas feitas com o script avulso `Font Randomizer.jsx`.
+  - Só texto de clique: texto em caixa, camadas bloqueadas e Source Text com expressão são pulados, com aviso.
+  - No After 2024 ou mais novo sorteia entre todas as fontes instaladas, sem as de símbolo e as que não têm os caracteres do texto. Em versões anteriores usa uma lista de fontes comuns do Windows.
+- Com três ferramentas na aba Animação, o modo *Auto* só as põe lado a lado com o painel mais largo. Para forçar, use o botão ⇆.
 
 ## v2.19 — 15/12/2026
 - **Bounce** (aba Animação, embaixo do editor de curvas): selecione a propriedade (Scale, Position, Rotation, Opacity, parâmetro de efeito…) e clique em **BOUNCE**. Funciona em várias propriedades e camadas de uma vez.

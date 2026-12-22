@@ -532,6 +532,15 @@
     function MarkerValue(c) { this.comment = c; }
     const idxOf = (o) => { const P = o.parentProperty; const arr = P && (P.props || P.groups); return arr ? arr.indexOf(o) + 1 : 1; };
     const ownerOf = (o) => { let x = o; while (x.parentProperty) x = x.parentProperty; return x; };
+    // Source Text: o After devolve uma cópia do TextDocument, não a referência.
+    const docCopy = (x, vt) => (vt === PVT.TEXT_DOCUMENT && x ? Object.assign({}, x) : x);
+    // Fontes de mentira: [nome, altura, largura, deslocamento vertical] por unidade de tamanho.
+    const FONTS = [["ArialMT", 0.72, 0.55, 0], ["Georgia-Bold", 0.69, 0.6, 0.02], ["Impact", 0.79, 0.45, 0], ["ComicSansMS", 0.76, 0.58, 0.05], ["Verdana", 0.73, 0.64, 0], ["CourierNewPSMT", 0.57, 0.6, 0.01], ["Gabriola", 0.48, 0.4, -0.1], ["SegoeScript", 0.83, 0.7, 0.12], ["Bahnschrift", 0.71, 0.52, 0], ["InkFree", 0.66, 0.5, 0.04], ["Wingdings-Regular", 0.7, 0.9, 0], ["SemGlifos", 0.7, 0.5, 0]];
+    function textRect(d) {
+      const f = FONTS.find((x) => x[0] === d.font) || FONTS[0];
+      const h = f[1] * d.fontSize, w = f[2] * d.fontSize * d.text.length;
+      return { left: 0, top: -h + f[3] * d.fontSize, width: w, height: h };
+    }
     function prop(name, mn, v, vt, parent) {
       return {
         get propertyIndex() { return idxOf(this); }, _expr: "",
@@ -539,12 +548,12 @@
         set expression(c) { this._expr = String(c); log("ƒ " + ownerOf(this).name + " › " + this.name + "\n" + String(c).split("\n").filter((l) => l.trim()).slice(0, 4).join("\n") + (String(c).split("\n").length > 4 ? "\n…" : ""), "expr"); },
         name, matchName: mn, propertyType: PT.PROPERTY, propertyValueType: vt, parentProperty: parent, v, keys: [],
         expressionError: "", canSetExpression: true, canVaryOverTime: true, dimensionsSeparated: false,
-        get value() { return this.v; }, get numKeys() { return this.keys.length; },
+        get value() { return docCopy(this.v, vt); }, get numKeys() { return this.keys.length; },
         get selectedKeys() { const o = []; this.keys.forEach((k, i) => { if (k.sel) o.push(i + 1); }); return o; },
-        valueAtTime() { return this.keys.length ? this.keys[0].v : this.v; },
-        setValue(x) { this.v = x; }, keyTime(i) { return this.keys[i - 1].t; }, keyValue(i) { return this.keys[i - 1].v; },
+        valueAtTime(t) { let r = this.v; if (this.keys.length) { r = this.keys[0].v; if (vt === PVT.TEXT_DOCUMENT) this.keys.forEach((k) => { if (k.t <= t + 1e-6) r = k.v; }); } return docCopy(r, vt); },
+        setValue(x) { this.v = docCopy(x, vt); }, keyTime(i) { return this.keys[i - 1].t; }, keyValue(i) { return this.keys[i - 1].v; },
         setValueAtKey(i, x) { this.keys[i - 1].v = x; },
-        setValueAtTime(t, x) { this.keys.push({ t, v: x, sel: false, ein: [new KeyframeEase(0, 16.7)], eout: [new KeyframeEase(0, 16.7)] }); this.keys.sort((a, b) => a.t - b.t); },
+        setValueAtTime(t, x) { this.keys.push({ t, v: docCopy(x, vt), sel: false, ein: [new KeyframeEase(0, 16.7)], eout: [new KeyframeEase(0, 16.7)] }); this.keys.sort((a, b) => a.t - b.t); },
         setValuesAtTimes(ts, vs) { ts.forEach((t, i) => this.setValueAtTime(t, vs[i])); },
         removeKey(i) { this.keys.splice(i - 1, 1); },
         keyInTemporalEase(i) { return this.keys[i - 1].ein; }, keyOutTemporalEase(i) { return this.keys[i - 1].eout; },
@@ -592,14 +601,14 @@
     comp.openInViewer = () => {};
     function layer(name, kind) {
       const L = Object.create((kind === "shape" ? ShapeLayer : kind === "text" ? TextLayer : kind === "camera" ? CameraLayer : kind === "light" ? LightLayer : AVLayer).prototype);
-      Object.assign(L, { name, selected: false, enabled: true, threeDLayer: false, motionBlur: false, locked: false, parent: null, hasVideo: kind !== "audio", hasAudio: kind === "audio", nullLayer: kind === "null", adjustmentLayer: false, label: 0, containingComp: comp, groups: [], selectedProperties: [], source: { usedIn: [], remove() {} } });
+      Object.assign(L, { name, selected: false, enabled: true, threeDLayer: false, motionBlur: false, locked: false, parent: null, hasVideo: kind !== "audio", hasAudio: kind === "audio", nullLayer: kind === "null", comment: "", inPoint: 0, outPoint: comp.duration, adjustmentLayer: false, label: 0, containingComp: comp, groups: [], selectedProperties: [], source: { usedIn: [], remove() {} } });
       L.property = function (k) { return typeof k === "number" ? this.groups[k - 1] || null : this.groups.find((g) => g.name === k || g.matchName === k) || null; };
       const tg = group("Transform", "ADBE Transform Group", L);
       tg.props.push(prop("Anchor Point", "ADBE Anchor Point", [0, 0, 0], PVT.ThreeD_SPATIAL, tg), prop("Position", "ADBE Position", [960, 540], PVT.ThreeD_SPATIAL, tg), prop("Scale", "ADBE Scale", [100, 100, 100], PVT.ThreeD, tg), prop("Rotation", "ADBE Rotate Z", 0, PVT.OneD, tg), prop("Opacity", "ADBE Opacity", 100, PVT.OneD, tg));
       L.groups.push(tg, group("Effects", "ADBE Effect Parade", L), prop("Marker", "ADBE Marker", null, PVT.MARKER, L));
       if (kind === "shape") { const c = group("Contents", "ADBE Root Vectors Group", L); ["Estrela", "Circulo"].forEach((n) => c.props.push(group(n, "ADBE Vector Group", c))); L.groups.push(c); }
-      if (kind === "text") { const tp = group("Text", "ADBE Text Properties", L); tp.props.push(prop("Source Text", "ADBE Text Document", { text: "Mesmo Tools", baselineLocs: [0, 0, 300, 0] }, PVT.TEXT_DOCUMENT, tp), group("Animators", "ADBE Text Animators", tp)); L.groups.push(tp); }
-      L.sourceRectAtTime = () => ({ left: 0, top: 0, width: 200, height: 100 });
+      if (kind === "text") { const tp = group("Text", "ADBE Text Properties", L); tp.props.push(prop("Source Text", "ADBE Text Document", { text: "Mesmo Tools", font: "ArialMT", fontSize: 100, boxText: false, baselineLocs: [0, 0, 300, 0] }, PVT.TEXT_DOCUMENT, tp), group("Animators", "ADBE Text Animators", tp)); L.groups.push(tp); }
+      L.sourceRectAtTime = (t) => (kind === "text" ? textRect(L.groups.find((g) => g.matchName === "ADBE Text Properties").props[0].valueAtTime(t)) : { left: 0, top: 0, width: 200, height: 100 });
       L.moveBefore = function (o) { const a = comp._layers; a.splice(a.indexOf(this), 1); a.splice(Math.max(0, a.indexOf(o)), 0, this); };
       L.duplicate = function () { const d = layer(this.name + " 2", kind); const a = comp._layers; a.splice(a.indexOf(this), 0, d); return d; };
       L.remove = function () { const a = comp._layers; a.splice(a.indexOf(this), 1); };
@@ -622,6 +631,7 @@
       project: { activeItem: comp, selection: [comp], rootFolder: root, items: { addFolder: (n) => ({ name: n, parentFolder: root }) } },
       settings: { haveSetting: (s, k) => k in settings, getSetting: (s, k) => settings[k], saveSetting: (s, k, v) => { settings[k] = String(v); } },
       beginUndoGroup(n) { if (undo === 0) log("↺ " + n, "undo"); undo++; }, endUndoGroup() { undo = Math.max(0, undo - 1); },
+      fonts: { allFonts: FONTS.map((f) => [{ postScriptName: f[0], familyName: f[0], isSubstitute: false, hasGlyphsFor: () => f[0] !== "SemGlifos" }]) },
       findMenuCommandId: () => 0, executeCommand() {},
       preferences: { getPrefAsLong: () => 1 }
     };
