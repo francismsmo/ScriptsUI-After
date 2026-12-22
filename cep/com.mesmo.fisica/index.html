@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Mesmo Física</title><link rel="stylesheet" href="painel.css"></head>
+<body>
+<header>
+  <button id="ler" class="forte">Ler comp</button>
+  <button id="letras" title="Cria uma cópia da comp com cada letra em uma camada">Separar letras</button>
+  <span id="nome">Nenhuma comp lida</span>
+  <button id="desfaz" title="Desfazer ajuste">↶</button><button id="refaz" title="Refazer ajuste">↷</button>
+  <button id="limpar" title="Apaga as cópias gravadas desta comp">Limpar</button>
+  <button id="gravar" class="forte" disabled>Gravar</button>
+</header>
+<main>
+  <aside id="esq"><div class="tit">Camadas <button id="todas" class="mini">todas</button></div><div id="lista"></div></aside>
+  <section id="meio">
+    <div id="palco"><canvas id="tela"></canvas></div>
+    <div id="transp"><button id="toca" title="Tocar ou pausar">❚❚</button><button id="volta" title="Voltar ao início">|◀</button><input id="tempo" type="range" min="0" max="0" value="0"><span id="rel">0</span></div>
+  </section>
+  <aside id="dir">
+    <nav><button data-aba="corpo" class="on">Corpo</button><button data-aba="ligas">Ligações</button><button data-aba="comp">Comp</button></nav>
+    <div id="props"></div>
+  </aside>
+</main>
+<footer id="msg">Abra uma comp no After e clique em Ler comp.</footer>
+<script src="lib/planck.min.js"></script><script src="lib/decomp.min.js"></script>
+<script src="js/geometria.js"></script><script src="js/motor.js"></script><script src="js/painel.js"></script>
+</body></html>

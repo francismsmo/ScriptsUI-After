@@ -6,15 +6,21 @@
     - Animação = Curvas + Explode + Font Randomizer (juntos na mesma tela)
     - Camadas = Criar + Anchor Point + Extract + Batidas
     - Comps = Ajustes + Duplicar + 3D / Blur (juntos na mesma tela)
+    - Efeitos = Linha Central + Rastreio + Física (só Windows)
     - Expressões: atalhos prontos + suas expressões favoritas
 
     Arquivos salvos em Folder.userData/MesmoTools/:
     - speed_curves.txt          (curvas)
     - expression_favorites.txt  (expressões)
+    - rastreio_presets.txt      (presets do Rastreio)
 
-    Versão atual: v2.20 (mude SCRIPT_VERSION a cada alteração: 2.21, 2.22...)
+    Versão atual: v3.00-Alfa (mude SCRIPT_VERSION a cada alteração)
     Histórico completo em CHANGELOG.md.
 
+    v3.00-Alfa - Nova aba Efeitos: Linha Central, Rastreio e Física.
+            Corrige escolhas encadeadas (a ? b : c ? d : e), que o After lê
+            em outra ordem: ícones do Align, propriedade das expressões e
+            textos do modo Clássico. SEMPRE use parênteses nelas.
     v2.20 - Font Randomizer na aba Animação: troca a fonte do texto a cada
             X frames, com a mesma altura em pixels e o centro no lugar.
     v2.19 - Botão BOUNCE nas Curvas: expressão de bounce (Elástico ou
@@ -72,7 +78,7 @@
 (function MesmoTools(thisObj) {
 
     var SCRIPT_NAME = "Mesmo Tools";
-    var SCRIPT_VERSION = "2.20";
+    var SCRIPT_VERSION = "3.00-Alfa";
     var suppressResizeSync = false;
     var lockedRatio = 16 / 9;
 
@@ -529,6 +535,23 @@
             g.rectPath(x + s * 0.7, y + s / 2 - 0.75, s * 0.3, 1.5);
             g.fillPath(uiBrush(g, c));
         },
+        // traço ondulado
+        stroke: function (g, x, y, s, c) {
+            var pts = [[0, 0.75], [0.15, 0.35], [0.3, 0.2], [0.45, 0.4], [0.55, 0.65], [0.7, 0.8], [0.85, 0.6], [1, 0.2]];
+            g.newPath();
+            g.moveTo(x + pts[0][0] * s, y + pts[0][1] * s);
+            for (var i = 1; i < pts.length; i++) g.lineTo(x + pts[i][0] * s, y + pts[i][1] * s);
+            g.strokePath(uiPen(g, c, 2));
+        },
+        // bola quicando no chão
+        physics: function (g, x, y, s, c) {
+            g.newPath();
+            g.ellipsePath(x + s * 0.28, y + s * 0.18, s * 0.46, s * 0.46);
+            g.fillPath(uiBrush(g, c));
+            g.newPath();
+            g.rectPath(x, y + s - 2, s, 2);
+            g.fillPath(uiBrush(g, c));
+        },
         beats: function (g, x, y, s, c) {
             var hs = [0.35, 0.8, 0.5, 1, 0.4];
             for (var i = 0; i < hs.length; i++) {
@@ -546,7 +569,7 @@
         var lens = [s * 0.82, s * 0.5];
         var th = Math.max(2, Math.round(s * 0.24));
         var off = [Math.round(s * 0.14), Math.round(s * 0.58)];
-        var line = pos === 0 ? 0 : pos === 1 ? s - 1.5 : s / 2 - 0.75;
+        var line = pos === 0 ? 0 : (pos === 1 ? s - 1.5 : s / 2 - 0.75);
 
         g.newPath();
         if (axis === "x") g.rectPath(x + line, y, 1.5, s);
@@ -555,7 +578,7 @@
 
         for (var i = 0; i < 2; i++) {
             var len = lens[i];
-            var start = pos === 0 ? 2 : pos === 1 ? s - 2 - len : (s - len) / 2;
+            var start = pos === 0 ? 2 : (pos === 1 ? s - 2 - len : (s - len) / 2);
             g.newPath();
             if (axis === "x") g.rectPath(x + start, y + off[i], len, th);
             else g.rectPath(x + off[i], y + start, th, len);
@@ -572,7 +595,7 @@
 
         for (var i = 0; i < 2; i++) {
             var st = starts[i];
-            var ref = pos === 0 ? st : pos === 1 ? st + th - 1.5 : st + th / 2 - 0.75;
+            var ref = pos === 0 ? st : (pos === 1 ? st + th - 1.5 : st + th / 2 - 0.75);
 
             g.newPath();
             if (axis === "y") {
@@ -4441,8 +4464,8 @@
 
         if (kind === "position" || kind === "rotation" || kind === "scale" || kind === "scale3d" ||
                 kind === "opacity" || kind === "anchor") {
-            var mn = kind === "position" ? "ADBE Position" : kind === "rotation" ? "ADBE Rotate Z" :
-                kind === "opacity" ? "ADBE Opacity" : kind === "anchor" ? "ADBE Anchor Point" : "ADBE Scale";
+            var mn = kind === "position" ? "ADBE Position" : (kind === "rotation" ? "ADBE Rotate Z" :
+                (kind === "opacity" ? "ADBE Opacity" : (kind === "anchor" ? "ADBE Anchor Point" : "ADBE Scale")));
 
             for (i = 0; i < layers.length; i++) {
                 var L = layers[i];
@@ -4482,8 +4505,8 @@
 
                 var target =
                     kind === "sourceText" ? T.property("ADBE Text Properties").property("ADBE Text Document") :
-                    kind === "anchorBox" ? transformProp(T, "ADBE Anchor Point") :
-                    textStartProp(T, info);
+                    (kind === "anchorBox" ? transformProp(T, "ADBE Anchor Point") :
+                    textStartProp(T, info));
 
                 put(target, code, T.name);
             }
@@ -5659,15 +5682,15 @@
             }
 
             var label = side === "in" ? "Entrada " + fmtInf(inInf) + "%"
-                : side === "out" ? "Saída " + fmtInf(outInf) + "%"
-                : "Entrada e saída " + fmtInf(inInf) + "%";
+                : (side === "out" ? "Saída " + fmtInf(outInf) + "%"
+                : "Entrada e saída " + fmtInf(inInf) + "%");
             status.text = "Clássico: " + label + " em " + n + " keyframe(s).";
         }
 
         function setClassicValue(side, v, fromSlider) {
             v = Math.max(0.1, Math.min(100, v));
             classic[side] = v;
-            saveSetting(side === "in" ? "classicIn" : side === "out" ? "classicOut" : "classicBoth", v);
+            saveSetting(side === "in" ? "classicIn" : (side === "out" ? "classicOut" : "classicBoth"), v);
 
             var ctl = classicCtl[side];
             ctl.field.text = fmtInf(v);
@@ -5710,7 +5733,7 @@
             ico.preferredSize = [22, 20];
             ico.mesmoSide = def.side;
             ico.onDraw = drawClassicIcon;
-            ico.helpTip = "Aplicar " + (def.side === "in" ? "na entrada" : def.side === "out" ? "na saída" : "nos dois lados") + " das keyframes selecionadas";
+            ico.helpTip = "Aplicar " + (def.side === "in" ? "na entrada" : (def.side === "out" ? "na saída" : "nos dois lados")) + " das keyframes selecionadas";
 
             classicCtl[def.side] = {slider: sl, field: fld};
 
@@ -7624,6 +7647,1269 @@
         };
     }
 
+    // ================================================================
+    // EFEITOS — partes comuns de Linha Central e Rastreio
+    // As duas salvam quadros em PNG na pasta temporária e chamam o
+    // PowerShell do Windows, que compila e roda o C# guardado no fim deste
+    // arquivo (fontes em tools/deteccao/). Nada usa a internet.
+    // ================================================================
+
+    var FX_WRITE_HELP = " Ative Allow Scripts to Write Files and Access Network em Preferences > Scripting & Expressions.";
+
+    // Erro esperado: a mensagem vai para o usuário sem número de linha.
+    function fxErro(msg) { throw new Error("MT:" + msg); }
+
+    function fxMensagem(e) {
+        var m = String(e.message || e);
+        if (m.indexOf("MT:") === 0) return m.substr(3);
+        return "Erro: " + m + (e.line ? " (linha " + e.line + ")" : "");
+    }
+
+    // Roda fn num único Undo; erros aparecem no status e num aviso.
+    function fxRodar(undoName, statusEl, fn) {
+        var msg = null;
+        app.beginUndoGroup(undoName);
+        try { fn(); }
+        catch (e) { msg = fxMensagem(e); }
+        finally { app.endUndoGroup(); }
+        if (msg) {
+            statusEl.text = msg.split("\n")[0];
+            uiAlert(msg);
+        }
+    }
+
+    function fxCompAtiva() {
+        var c = app.project ? app.project.activeItem : null;
+        if (!isComp(c)) fxErro("Abra uma comp e selecione a camada.");
+        return c;
+    }
+
+    function fxSoWindows() {
+        if ($.os.indexOf("Windows") < 0) fxErro("Esta ferramenta funciona só no Windows.");
+    }
+
+    function fxEscrever(f, txt) {
+        f.encoding = "UTF-8";
+        f.lineFeed = "Windows";
+        if (!f.open("w")) fxErro("Não consegui gravar arquivos." + FX_WRITE_HELP);
+        f.write(txt);
+        f.close();
+    }
+
+    function fxLer(f) {
+        f.encoding = "UTF-8";
+        if (!f.open("r")) return "";
+        var t = f.read();
+        f.close();
+        return t;
+    }
+
+    function fxPasta(caminho) {
+        var d = new Folder(caminho);
+        if (!d.exists && !d.create()) fxErro("Não consegui criar a pasta " + d.fsName + "." + FX_WRITE_HELP);
+        return d;
+    }
+
+    // Precisa passar pelo cmd.exe: chamado direto, o powershell volta sem rodar o script.
+    function fxPowerShell(ps, id) {
+        return system.callSystem('cmd.exe /c "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + ps.fsName + '" ' + id + ' 2>&1"');
+    }
+
+    // ---------- linhas de interface ----------
+    function fxLinha(p) {
+        var g = p.add("group");
+        g.orientation = "row";
+        g.alignment = ["fill", "top"];
+        g.alignChildren = ["left", "center"];
+        g.spacing = 4;
+        return g;
+    }
+
+    function fxRotulo(g, t, larg) {
+        var s = uiLabel(g, t);
+        s.preferredSize.width = larg || 80;
+        return s;
+    }
+
+    function fxBotao(g, t, dica, fn) {
+        var b = uiButton(g, t, {tip: dica, width: 40});
+        b.alignment = ["fill", "center"];
+        b.onClick = fn;
+        return b;
+    }
+
+    // Slider de 0 a 100 com campo; devolve o campo.
+    function fxAjuste(p, t, v, dica) {
+        var g = fxLinha(p);
+        fxRotulo(g, t);
+        var s = g.add("slider", undefined, v, 0, 100);
+        s.alignment = ["fill", "center"];
+        s.preferredSize.width = 60;
+        var e = g.add("edittext", undefined, String(v));
+        e.characters = 4;
+        s.helpTip = dica;
+        e.helpTip = dica;
+        s.onChanging = s.onChange = function () { e.text = String(Math.round(s.value)); };
+        e.onChange = function () {
+            var n = parseLocalizedNumber(e.text);
+            if (!isNaN(n)) s.value = Math.max(0, Math.min(100, n));
+        };
+        return e;
+    }
+
+    // ================================================================
+    // LINHA CENTRAL — acha a linha central de um desenho (imagem, texto ou
+    // shape) e cria uma shape layer com um path por traço, com Trim Paths.
+    // TAG é o mesmo do painel avulso: um edita as camadas do outro.
+    // ================================================================
+
+    var LINHA_CENTRAL = (function () {
+        var TAG = "MesmoLinhaCentral";
+        var MAX_TRACOS = 300;
+        var ui = {};
+
+        function acao(nome, fn) { fxRodar("Mesmo Tools - Linha Central - " + nome, ui.status, fn); }
+        function avisar(t) { ui.status.text = t; }
+
+        function ehLinha(l) { return l instanceof ShapeLayer && String(l.comment).indexOf(TAG) === 0; }
+
+        function camadaLinha() {
+            var c = fxCompAtiva(), s = c.selectedLayers, i;
+            for (i = 0; i < s.length; i++) if (ehLinha(s[i])) return s[i];
+            fxErro("Selecione a camada de traços criada pelo painel.");
+        }
+
+        // ---------- detecção ----------
+        function salvarFrame(comp, layer, png) {
+            var solos = [], i, l, res = comp.resolutionFactor, ligada = layer.enabled;
+            for (i = 1; i <= comp.numLayers; i++) { l = comp.layer(i); solos.push(l.solo); }
+            try {
+                for (i = 1; i <= comp.numLayers; i++) { l = comp.layer(i); if (l.solo && l.index !== layer.index) l.solo = false; }
+                if (!ligada) layer.enabled = true;
+                layer.solo = true;
+                comp.resolutionFactor = [1, 1];
+                comp.saveFrameToPng(comp.time, png);
+                // o After pode terminar de gravar depois de devolver o controle
+                var ant = -1, tam;
+                for (i = 0; i < 200; i++) {
+                    var f = new File(png.fsName);
+                    tam = f.exists ? f.length : 0;
+                    if (tam > 0 && tam === ant) break;
+                    ant = tam; $.sleep(100);
+                }
+            } finally {
+                comp.resolutionFactor = res;
+                layer.solo = false;
+                for (i = 1; i <= comp.numLayers; i++) { l = comp.layer(i); if (l.solo !== solos[i - 1]) l.solo = solos[i - 1]; }
+                if (!ligada) layer.enabled = false;
+            }
+            if (!new File(png.fsName).exists) fxErro("O After não salvou o frame em PNG.");
+        }
+
+        function detectar(comp, layer, op) {
+            fxSoWindows();
+            var dir = fxPasta(Folder.temp.fsName + "/MesmoLinhaCentral");
+            var base = dir.fsName + "/", id = "f" + new Date().getTime();
+            var png = new File(base + id + ".png"), out = new File(base + id + ".txt"), par = new File(base + id + ".par");
+            var ps = new File(base + "rodar.ps1");
+            try {
+                salvarFrame(comp, layer, png);
+                fxEscrever(new File(base + "LinhaCentral.cs"), LINHA_CS.join("\n"));
+                fxEscrever(ps, LINHA_PS.join("\n"));
+                fxEscrever(par, [op.origem, op.inverter ? 1 : 0, op.sens, op.suav, op.limpeza, comp.width, comp.height, MAX_TRACOS].join("\n"));
+                var saida = fxPowerShell(ps, id);
+                var i, txt = "";
+                for (i = 0; i < 100; i++) {
+                    if (new File(out.fsName).exists) { txt = fxLer(new File(out.fsName)); if (txt.indexOf("FIM") >= 0) break; }
+                    $.sleep(100);
+                }
+                if (txt.indexOf("FIM") < 0) fxErro("O PowerShell não devolveu resultado. " + String(saida).substr(0, 200));
+                return interpretar(txt);
+            } finally { png.remove(); out.remove(); par.remove(); }
+        }
+
+        function interpretar(txt) {
+            var ln = txt.replace(/\r/g, "").split("\n"), i, p, t = null, r = {total: 0, tracos: []};
+            if (ln[0].indexOf("OK") !== 0) {
+                if (txt.indexOf("VAZIO") >= 0) fxErro("A camada está vazia neste frame.");
+                fxErro("A detecção falhou: " + txt.replace("FIM", "").substr(0, 200));
+            }
+            r.total = Number(ln[0].split(" ")[1]);
+            for (i = 1; i < ln.length; i++) {
+                if (!ln[i] || ln[i] === "FIM") continue;
+                p = ln[i].split(" ");
+                if (p[0] === "T") {
+                    t = {w: Number(p[1]), closed: p[2] === "1", len: Number(p[3]), v: [], a: [], b: []};
+                    r.tracos.push(t);
+                } else {
+                    t.v.push([Number(p[0]), Number(p[1])]);
+                    t.a.push([Number(p[2]), Number(p[3])]);
+                    t.b.push([Number(p[4]), Number(p[5])]);
+                }
+            }
+            return r;
+        }
+
+        // ---------- traços ----------
+        function caixa(v) {
+            var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i;
+            for (i = 0; i < v.length; i++) { x0 = Math.min(x0, v[i][0]); x1 = Math.max(x1, v[i][0]); y0 = Math.min(y0, v[i][1]); y1 = Math.max(y1, v[i][1]); }
+            return [x0, y0, x1, y1];
+        }
+
+        function inverterDados(t) {
+            var v = [], a = [], b = [], i;
+            for (i = t.v.length - 1; i >= 0; i--) { v.push(t.v[i]); a.push(t.b[i]); b.push(t.a[i]); }
+            t.v = v; t.a = a; t.b = b;
+            return t;
+        }
+
+        function ordenar(ts, modo) {
+            var i, t, p, q;
+            for (i = 0; i < ts.length; i++) {
+                t = ts[i]; t.cx = caixa(t.v);
+                if (t.closed) continue;
+                // começa pela ponta de cima (traço em pé) ou da esquerda (traço deitado)
+                p = t.v[0]; q = t.v[t.v.length - 1];
+                if (Math.abs(p[1] - q[1]) > Math.abs(p[0] - q[0]) ? p[1] > q[1] : p[0] > q[0]) inverterDados(t);
+            }
+            ts.sort(function (a, b) {
+                if (modo === 1) return a.cx[1] - b.cx[1] || a.cx[0] - b.cx[0];
+                if (modo === 2) return b.len - a.len;
+                return a.cx[0] - b.cx[0] || a.cx[1] - b.cx[1];
+            });
+        }
+
+        function novoShape(t) {
+            var s = new Shape();
+            s.vertices = t.v; s.inTangents = t.a; s.outTangents = t.b; s.closed = t.closed;
+            return s;
+        }
+
+        function dois(n) { return (n < 10 ? "0" : "") + n; }
+
+        function criarCamada(comp, origem, ts, op) {
+            var l = comp.layers.addShape(), i, g, c, st, raiz;
+            l.name = "Linha Central - " + origem.name;
+            l.comment = TAG + " v" + SCRIPT_VERSION;
+            l.property("ADBE Transform Group").property("ADBE Anchor Point").setValue([0, 0]);
+            l.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+            for (i = 0; i < ts.length; i++) {
+                raiz = l.property("ADBE Root Vectors Group");
+                g = raiz.addProperty("ADBE Vector Group");
+                g.name = "Traço " + dois(i + 1);
+                c = raiz.property(i + 1).property("ADBE Vectors Group");
+                c.addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").setValue(novoShape(ts[i]));
+                c.addProperty("ADBE Vector Filter - Trim");
+                st = c.addProperty("ADBE Vector Graphic - Stroke");
+                st.property("ADBE Vector Stroke Color").setValue([1, 1, 1, 1]);
+                st.property("ADBE Vector Stroke Width").setValue(op.largura > 0 ? op.largura : Math.max(1, ts[i].w));
+                st.property("ADBE Vector Stroke Line Cap").setValue(2);
+                st.property("ADBE Vector Stroke Line Join").setValue(2);
+            }
+            l.moveBefore(origem);
+            l.startTime = 0;
+            l.inPoint = Math.max(0, comp.time);
+            l.outPoint = Math.max(l.inPoint + comp.frameDuration, origem.outPoint);
+            return l;
+        }
+
+        // ---------- grupos da camada de traços ----------
+        function grupos(l) {
+            var raiz = l.property("ADBE Root Vectors Group"), r = [], i, g, c;
+            for (i = 1; i <= raiz.numProperties; i++) {
+                g = raiz.property(i);
+                if (g.matchName !== "ADBE Vector Group") continue;
+                c = g.property("ADBE Vectors Group");
+                if (c.property("ADBE Vector Shape - Group") && c.property("ADBE Vector Filter - Trim")) r.push(g);
+            }
+            return r;
+        }
+        function pathDe(g) { return g.property("ADBE Vectors Group").property("ADBE Vector Shape - Group").property("ADBE Vector Shape"); }
+        function fimDe(g) { return g.property("ADBE Vectors Group").property("ADBE Vector Filter - Trim").property("ADBE Vector Trim End"); }
+
+        function lerDados(g) {
+            var s = pathDe(g).value;
+            return {v: s.vertices, a: s.inTangents, b: s.outTangents, closed: s.closed};
+        }
+
+        function comprimento(t) {
+            var n = t.v.length, m = t.closed ? n : n - 1, L = 0, i, k, j, p, q, x, y, px, py, u, w;
+            for (i = 0; i < m; i++) {
+                k = (i + 1) % n; p = t.v[i]; q = t.v[k]; px = p[0]; py = p[1];
+                for (j = 1; j <= 8; j++) {
+                    u = j / 8; w = 1 - u;
+                    x = w * w * w * p[0] + 3 * w * w * u * (p[0] + t.b[i][0]) + 3 * w * u * u * (q[0] + t.a[k][0]) + u * u * u * q[0];
+                    y = w * w * w * p[1] + 3 * w * w * u * (p[1] + t.b[i][1]) + 3 * w * u * u * (q[1] + t.a[k][1]) + u * u * u * q[1];
+                    L += Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)); px = x; py = y;
+                }
+            }
+            return Math.max(L, 1);
+        }
+
+        function semAnimacao(l, valor) {
+            var gs = grupos(l), i, p;
+            for (i = 0; i < gs.length; i++) {
+                p = fimDe(gs[i]);
+                while (p.numKeys > 0) p.removeKey(p.numKeys);
+                p.setValue(valor);
+            }
+            return gs.length;
+        }
+
+        function inicioAtual(l) {
+            var gs = grupos(l), i, p, t = null;
+            for (i = 0; i < gs.length; i++) { p = fimDe(gs[i]); if (p.numKeys > 0 && (t === null || p.keyTime(1) < t)) t = p.keyTime(1); }
+            return t === null ? l.inPoint : t;
+        }
+
+        function animar(l, dur, juntos, inicio) {
+            var gs = grupos(l), L = [], tot = 0, i, p, t = inicio, d;
+            if (!gs.length) fxErro("A camada não tem traços para animar.");
+            for (i = 0; i < gs.length; i++) { L[i] = comprimento(lerDados(gs[i])); tot += L[i]; }
+            semAnimacao(l, 100);
+            for (i = 0; i < gs.length; i++) {
+                p = fimDe(gs[i]);
+                d = juntos ? dur : dur * L[i] / tot;
+                p.setValueAtTime(t, 0);
+                p.setValueAtTime(t + Math.max(d, 0.001), 100);
+                if (!juntos) t += d;
+            }
+            // antes da sua vez, um traço em 0% não aparece: Trim vazio não desenha ponta
+            return gs.length;
+        }
+
+        // ---------- opções do painel ----------
+        function num(ctrl, nome, min, max) {
+            var v = parseFloat(String(ctrl.text).replace(",", "."));
+            if (isNaN(v) || v < min || v > max) fxErro(nome + ": use um valor de " + min + " a " + max + ".");
+            return v;
+        }
+
+        function opcoes() {
+            return {
+                origem: ui.origem.selection.index, inverter: ui.inv.value,
+                sens: num(ui.sens, "Sensibilidade", 0, 100), suav: num(ui.suav, "Suavização", 0, 100),
+                limpeza: num(ui.limp, "Limpar pontas", 0, 100) / 25,
+                largura: ui.auto.value ? 0 : num(ui.larg, "Espessura", 0.1, 1000),
+                dur: num(ui.dur, "Duração", 0.04, 3600), juntos: ui.juntos.value, ordem: ui.ordem.selection.index
+            };
+        }
+
+        // ---------- ações ----------
+        function acaoCriar() {
+            acao("Criar traços", function () {
+                var comp = fxCompAtiva(), s = comp.selectedLayers, op = opcoes(), layer, r, l;
+                if (s.length !== 1) fxErro("Selecione só a camada do desenho.");
+                layer = s[0];
+                if (ehLinha(layer)) fxErro("Esta já é uma camada de traços. Selecione o desenho original.");
+                if (!layer.hasVideo) fxErro("Esta camada não tem imagem.");
+                if (layer.nullLayer || layer.adjustmentLayer) fxErro("Selecione uma imagem, um texto ou um shape.");
+                if (comp.time < layer.inPoint || comp.time >= layer.outPoint) fxErro("Leve o cursor de tempo para um frame em que o desenho aparece.");
+                avisar("Procurando as linhas...");
+                r = detectar(comp, layer, op);
+                if (!r.tracos.length) fxErro("Não achei nenhuma linha. Aumente a sensibilidade ou marque Inverter.");
+                ordenar(r.tracos, op.ordem);
+                l = criarCamada(comp, layer, r.tracos, op);
+                animar(l, op.dur, op.juntos, l.inPoint);
+                for (var i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false;
+                l.selected = true;
+                listar(l);
+                avisar(r.tracos.length + " traço(s) criados" + (r.total > r.tracos.length ? ". Havia " + r.total + "; fiquei com os maiores." : "."));
+            });
+        }
+
+        // dois menus em vez de lista: no After 27 a listbox do ScriptUI não respondeu ao mouse
+        function listar(l, i, j) {
+            var gs = grupos(l), k, d = [ui.traco, ui.outro];
+            ui.lendo = true;
+            for (k = 0; k < 2; k++) {
+                d[k].removeAll();
+                for (var n = 0; n < gs.length; n++) d[k].add("item", rotuloTraco(gs, n));
+            }
+            if (gs.length) {
+                i = Math.max(0, Math.min(gs.length - 1, i || 0));
+                if (j === undefined || j === i || j >= gs.length) j = i + 1 < gs.length ? i + 1 : Math.max(0, i - 1);
+                ui.traco.selection = i; ui.outro.selection = j;
+            }
+            ui.lendo = false;
+            destacar(ui.traco);
+        }
+        function rotuloTraco(gs, n) { return (n + 1) + " - " + gs[n].name; }
+
+        function escolhido(l, d) {
+            var gs = grupos(l), s = d.selection;
+            if (!s || d.items.length !== gs.length || s.index >= gs.length || s.text !== rotuloTraco(gs, s.index)) {
+                listar(l); fxErro("A lista foi atualizada para esta camada. Escolha o traço e repita.");
+            }
+            return s.index;
+        }
+
+        // destaca no visualizador o traço escolhido no menu
+        function destacar(d) {
+            if (ui.lendo || !d.selection) return;
+            try {
+                var l = camadaLinha(), gs = grupos(l), i;
+                if (d.items.length !== gs.length) return;
+                for (i = 0; i < gs.length; i++) { fimDe(gs[i]).selected = false; pathDe(gs[i]).selected = false; gs[i].selected = false; }
+                pathDe(gs[d.selection.index]).selected = true;
+            } catch (e) { avisar("Selecione a camada de traços e clique em Ler."); }
+        }
+
+        function refazer(l) {
+            var op = opcoes();
+            if (temAnimacao(l)) animar(l, op.dur, op.juntos, inicioAtual(l));
+        }
+        function temAnimacao(l) { var gs = grupos(l), i; for (i = 0; i < gs.length; i++) if (fimDe(gs[i]).numKeys > 0) return true; return false; }
+
+        function acaoMover(d) {
+            acao("Reordenar", function () {
+                var l = camadaLinha(), m = escolhido(l, ui.traco), gs = grupos(l), alvo = m + d;
+                if (alvo < 0 || alvo >= gs.length) return;
+                gs[m].moveTo(gs[alvo].propertyIndex);
+                refazer(l); listar(l, alvo); avisar("Traço agora é o número " + (alvo + 1) + ".");
+            });
+        }
+
+        function acaoInverter() {
+            acao("Inverter sentido", function () {
+                var l = camadaLinha(), p = pathDe(grupos(l)[escolhido(l, ui.traco)]), s = p.value;
+                p.setValue(novoShape(inverterDados({v: s.vertices, a: s.inTangents, b: s.outTangents, closed: s.closed})));
+                avisar("Sentido invertido.");
+            });
+        }
+
+        function acaoJuntar() {
+            acao("Juntar traços", function () {
+                var l = camadaLinha(), m = [escolhido(l, ui.traco), escolhido(l, ui.outro)], gs = grupos(l);
+                if (m[0] === m[1]) fxErro("Escolha dois traços diferentes para juntar.");
+                var a = lerDados(gs[m[0]]), b = lerDados(gs[m[1]]);
+                if (a.closed || b.closed) fxErro("Traço fechado não pode ser juntado.");
+                function d(p, q) { return Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2); }
+                var a0 = a.v[0], a1 = a.v[a.v.length - 1], b0 = b.v[0], b1 = b.v[b.v.length - 1];
+                var op = [d(a1, b0), d(a1, b1), d(a0, b0), d(a0, b1)], k = 0, i;
+                for (i = 1; i < 4; i++) if (op[i] < op[k]) k = i;
+                if (k === 1) inverterDados(b);                       // fim com fim
+                if (k === 2) inverterDados(a);                       // começo com começo
+                if (k === 3) { var t = a; a = b; b = t; }            // o segundo vem antes
+                pathDe(gs[m[0]]).setValue(novoShape({v: a.v.concat(b.v), a: a.a.concat(b.a), b: a.b.concat(b.b), closed: false}));
+                gs[m[1]].remove();
+                refazer(l); listar(l, m[1] < m[0] ? m[0] - 1 : m[0]); avisar("Traços juntados.");
+            });
+        }
+
+        function acaoExcluir() {
+            acao("Excluir traço", function () {
+                var l = camadaLinha(), m = escolhido(l, ui.traco), gs = grupos(l);
+                if (gs.length < 2) fxErro("Este é o único traço. Apague a camada.");
+                gs[m].remove();
+                refazer(l); listar(l, m); avisar("Traço excluído.");
+            });
+        }
+
+        function acaoAnimar() {
+            acao("Refazer animação", function () {
+                var l = camadaLinha(), op = opcoes();
+                animar(l, op.dur, op.juntos, inicioAtual(l)); avisar("Animação refeita.");
+            });
+        }
+
+        function acaoLimpar() {
+            acao("Limpar", function () {
+                var l = camadaLinha();
+                semAnimacao(l, 100); avisar("Keyframes removidos. Os traços ficaram inteiros.");
+            });
+        }
+
+        // lista a camada; se houver traços selecionados no After, já entram nos menus
+        function acaoLer() {
+            acao("Ler camada", function () {
+                var l = camadaLinha(), gs = grupos(l), m = [], i;
+                for (i = 0; i < gs.length; i++) if (gs[i].selected || pathDe(gs[i]).selected) m.push(i);
+                listar(l, m[0], m[1]); avisar(gs.length + " traço(s) na camada.");
+            });
+        }
+
+        // ---------- interface ----------
+        function montar(tab) {
+            tab.orientation = "column";
+            tab.alignChildren = ["fill", "top"];
+            tab.spacing = 4;
+            tab.margins = [0, 3, 0, 0];
+
+            var g = fxLinha(tab);
+            fxRotulo(g, "Ler por");
+            ui.origem = uiFlex(g.add("dropdownlist", undefined, ["Automático", "Transparência", "Claro / escuro", "Scan com sombra"]), 80);
+            ui.origem.selection = 0;
+            ui.origem.helpTip = "Automático usa a transparência; se a imagem for opaca, usa claro e escuro.";
+            ui.inv = g.add("checkbox", undefined, "Inverter");
+            ui.inv.helpTip = "Troca o que é linha e o que é fundo (só em claro / escuro).";
+
+            ui.sens = fxAjuste(tab, "Sensibilidade", 50, "50 é automático. Mais alto pega linhas mais fracas.");
+            ui.suav = fxAjuste(tab, "Suavização", 35, "Mais alto dá curvas mais lisas e menos pontos.");
+            ui.limp = fxAjuste(tab, "Limpar pontas", 25, "Mais alto remove rebarbas e pedaços maiores.");
+
+            g = fxLinha(tab);
+            fxRotulo(g, "Espessura");
+            ui.auto = g.add("checkbox", undefined, "Do desenho");
+            ui.auto.value = true;
+            ui.larg = g.add("edittext", undefined, "10");
+            ui.larg.characters = 4;
+            ui.larg.enabled = false;
+            uiLabel(g, "px");
+            ui.auto.onClick = function () { ui.larg.enabled = !ui.auto.value; };
+
+            g = fxLinha(tab);
+            fxRotulo(g, "Duração");
+            ui.dur = g.add("edittext", undefined, "2");
+            ui.dur.characters = 4;
+            uiLabel(g, "s");
+            ui.juntos = g.add("checkbox", undefined, "Todos juntos");
+            ui.juntos.helpTip = "Desligado: um traço depois do outro, no tempo proporcional ao tamanho.";
+
+            g = fxLinha(tab);
+            fxRotulo(g, "Ordem");
+            ui.ordem = uiFlex(g.add("dropdownlist", undefined, ["Esquerda para direita", "Cima para baixo", "Maior primeiro"]), 80);
+            ui.ordem.selection = 0;
+
+            var go = uiIconButton(tab, {icon: "stroke", label: "CRIAR TRAÇOS", primary: true, height: 24,
+                tip: "Selecione a camada do desenho e clique. A original não muda."});
+            go.alignment = ["fill", "top"];
+            go.onClick = acaoCriar;
+
+            var p = uiSection(tab, "Corrigir traços");
+
+            function menu(t, dica) {
+                var g = fxLinha(p);
+                fxRotulo(g, t, 70);
+                var d = uiFlex(g.add("dropdownlist", undefined, []), 80);
+                d.helpTip = dica;
+                d.onChange = function () { destacar(d); };
+                return d;
+            }
+            ui.traco = menu("Traço", "O traço escolhido fica destacado na comp.");
+            ui.outro = menu("Juntar com", "Usado só pelo botão Juntar.");
+
+            g = fxLinha(p);
+            fxBotao(g, "Ler", "Lista os traços da camada selecionada.", acaoLer);
+            fxBotao(g, "Subir", "O traço entra antes na animação.", function () { acaoMover(-1); });
+            fxBotao(g, "Descer", "O traço entra depois na animação.", function () { acaoMover(1); });
+            g = fxLinha(p);
+            fxBotao(g, "Inverter", "Inverte o sentido do traço.", acaoInverter);
+            fxBotao(g, "Juntar", "Une dois traços pelas pontas mais próximas.", acaoJuntar);
+            fxBotao(g, "Excluir", "Apaga o traço escolhido.", acaoExcluir);
+
+            g = fxLinha(tab);
+            fxBotao(g, "Refazer animação", "Aplica a duração atual aos traços da camada.", acaoAnimar);
+            fxBotao(g, "Limpar", "Remove os keyframes e deixa os traços inteiros.", acaoLimpar);
+
+            ui.status = addStatus(tab, "Selecione a camada do desenho.");
+        }
+
+        return {build: montar};
+    })();
+
+    // ================================================================
+    // RASTREIO — acha regiões da camada por cor ou movimento, segue cada
+    // uma e desenha caixas, marcadores, ligações, grade e textos.
+    // TAG é o mesmo do painel avulso: um atualiza e limpa o que o outro fez.
+    // Os nomes "Rastreio N", " dados", " centro", " tamanho" e "Lig " são
+    // usados pelas expressões e ficam iguais na versão em inglês.
+    // Presets em Folder.userData/MesmoTools/rastreio_presets.txt
+    // ================================================================
+
+    var RASTREIO = (function () {
+        var TAG = "MesmoRastreio";
+        var MAX_CAIXAS = 30, MAX_QUADROS = 3000;
+        var ui = {}, campos = {};
+
+        function acao(nome, fn) { fxRodar("Mesmo Tools - Rastreio - " + nome, ui.status, fn); }
+        function avisar(t) { ui.status.text = t; }
+        function dois(n) { return (n < 10 ? "0" : "") + n; }
+        function limitar(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+        function corHex(h) {
+            var n = parseInt(String(h).replace("#", ""), 16);
+            if (isNaN(n)) n = 0xFFFFFF;
+            return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+        }
+
+        function hexCor(n) { var s = n.toString(16).toUpperCase(); while (s.length < 6) s = "0" + s; return "#" + s; }
+
+        // ---------- progresso ----------
+        function novoProgresso(titulo) {
+            var w = new Window("palette", "Mesmo Tools - Rastreio"), parar = false;
+            w.alignChildren = ["fill", "top"];
+            var t = w.add("statictext", undefined, titulo); t.preferredSize.width = 280;
+            var b = w.add("progressbar", undefined, 0, 100); b.preferredSize.height = 10;
+            var c = w.add("button", undefined, "Cancelar"); c.onClick = function () { parar = true; };
+            w.onClose = function () { parar = true; };
+            w.center(); w.show();
+            return {
+                passo: function (txt, pct) {
+                    t.text = txt; b.value = pct; w.update();
+                    try { if (ScriptUI.environment.keyboardState.keyName === "Escape") parar = true; } catch (e) {}
+                    if (parar) fxErro("Cancelado. Nada foi criado.");
+                },
+                fechar: function () { w.onClose = null; w.close(); }
+            };
+        }
+
+        // ---------- detecção ----------
+        function trecho(comp, layer) {
+            var fd = comp.frameDuration, e = 0.001;
+            var a = Math.max(comp.workAreaStart, Math.min(layer.inPoint, layer.outPoint), 0);
+            var b = Math.min(comp.workAreaStart + comp.workAreaDuration, Math.max(layer.inPoint, layer.outPoint), comp.duration);
+            var f0 = Math.ceil(a / fd - e), n = Math.ceil(b / fd - e) - f0;
+            if (n < 2) fxErro("A camada não aparece na área de trabalho da comp.");
+            return {f0: f0, n: n, fd: fd};
+        }
+
+        function pngCompleto(caminho) {
+            var f = new File(caminho);
+            if (!f.exists || f.length < 20) return false;
+            f.encoding = "BINARY";
+            if (!f.open("r")) return false;
+            f.seek(f.length - 8, 0); var s = f.read(8); f.close();
+            return s.indexOf("IEND") >= 0;
+        }
+
+        function salvarQuadros(comp, layer, tr, op, base, prog) {
+            var res = comp.resolutionFactor, ligada = layer.enabled, solos = [], arqs = [], i, l, f;
+            var fator = Math.max(1, Math.floor(Math.max(comp.width, comp.height) / op.largura));
+            for (i = 1; i <= comp.numLayers; i++) { l = comp.layer(i); if (l.solo && l.index !== layer.index) solos.push(l); }
+            var solo = layer.solo;
+            try {
+                for (i = 0; i < solos.length; i++) solos[i].solo = false;
+                if (!ligada) layer.enabled = true;
+                layer.solo = true;
+                comp.resolutionFactor = [fator, fator];
+                var total = Math.ceil(tr.n / op.passo);
+                for (i = 0; i < total; i++) {
+                    prog.passo("Lendo quadro " + (i + 1) + " de " + total, 80 * i / total);
+                    f = new File(base + ("0000" + i).slice(-5) + ".png"); arqs.push(f.fsName);
+                    comp.saveFrameToPng((tr.f0 + i * op.passo) * tr.fd, f);
+                }
+                // o After pode terminar de gravar depois de devolver o controle
+                for (i = 0; i < arqs.length; i++) {
+                    var espera = 0;
+                    while (!pngCompleto(arqs[i])) {
+                        if (++espera > 200) fxErro("O After não salvou todos os quadros. Tente com menos quadros ou outra qualidade.");
+                        prog.passo("Esperando o After gravar os quadros", 80); $.sleep(100);
+                    }
+                }
+            } finally {
+                comp.resolutionFactor = res;
+                layer.solo = solo;
+                for (i = 0; i < solos.length; i++) solos[i].solo = true;
+                if (!ligada) layer.enabled = false;
+            }
+            return arqs.length;
+        }
+
+        function detectar(comp, layer, tr, op, prog) {
+            fxSoWindows();
+            if (Math.ceil(tr.n / op.passo) > MAX_QUADROS) fxErro("O trecho tem quadros demais. Diminua a área de trabalho ou aumente \"1 a cada\".");
+            var dir = fxPasta(Folder.temp.fsName + "/MesmoRastreio").fsName + "/";
+            var id = "r" + new Date().getTime() + "_", out = new File(dir + id + ".txt"), par = new File(dir + id + ".par"), ps = new File(dir + "rodar.ps1");
+            try {
+                fxEscrever(new File(dir + "Rastreio.cs"), RASTREIO_CS.join("\n"));
+                fxEscrever(ps, RASTREIO_PS.join("\n"));
+                var qtd = salvarQuadros(comp, layer, tr, op, dir + id, prog), c = corHex(op.cor);
+                prog.passo("Seguindo as regiões (o After pode parar de responder um pouco)", 82);
+                fxEscrever(par, [qtd, op.passo, tr.n, op.modo, c[0] * 255, c[1] * 255, c[2] * 255, op.sens, op.minimo, op.juntar, op.maximo, op.suav, op.vida, comp.width, comp.height, op.largura].join("\n"));
+                var saida = fxPowerShell(ps, id);
+                var txt = "", espera = 0;
+                while (txt.indexOf("FIM") < 0) {
+                    txt = new File(out.fsName).exists ? fxLer(new File(out.fsName)) : "";
+                    if (txt.indexOf("FIM") >= 0) break;
+                    if (++espera > 1200 || (espera > 50 && String(saida).length > 5)) fxErro("O PowerShell não devolveu resultado. " + String(saida).substr(0, 200));
+                    prog.passo("Seguindo as regiões", 84); $.sleep(100);
+                }
+                return interpretar(txt.replace(/\s*FIM\s*$/, ""));
+            } finally {
+                var lixo = new Folder(dir).getFiles(id + "*");
+                for (var i = 0; i < lixo.length; i++) lixo[i].remove();
+            }
+        }
+
+        function interpretar(txt) {
+            var ln = txt.replace(/\r/g, "").split("\n"), p = ln[0].split(" "), i, t = null, r;
+            if (p[0] !== "OK") fxErro("A detecção falhou: " + txt.substr(0, 300));
+            r = {vagas: Number(p[1]), ligs: Number(p[2]), total: Number(p[3]), fora: Number(p[4]), trilhas: [], lig: []};
+            for (i = 1; i < ln.length; i++) {
+                if (!ln[i]) continue;
+                p = ln[i].split(" ");
+                if (p[0] === "T") { t = {vaga: Number(p[1]), id: Number(p[2]), f0: Number(p[3]), c: [], t: [], a: []}; r.trilhas.push(t); }
+                else if (p[0] === "L") r.lig.push([Number(p[1]), Number(p[2]), Number(p[3])]);
+                else { t.c.push([Number(p[0]), Number(p[1])]); t.t.push([Number(p[2]), Number(p[3])]); t.a.push(Number(p[4])); }
+            }
+            return r;
+        }
+
+        // ---------- camadas ----------
+        function marca(l) {
+            var p = String(l.comment).split("|");
+            return p[0] === TAG && p.length >= 3 ? {id: p[1], tipo: p[2], extra: p[3] || ""} : null;
+        }
+
+        function achar(comp) {
+            var ids = [], i, m, s = comp.selectedLayers;
+            for (i = 0; i < s.length; i++) { m = marca(s[i]); if (m) return m.id; }
+            for (i = 1; i <= comp.numLayers; i++) { m = marca(comp.layer(i)); if (m && m.tipo === "dados") ids.push(m.id); }
+            if (!ids.length) fxErro("Não há rastreio nesta comp. Selecione a camada do vídeo e clique em RASTREAR.");
+            if (ids.length > 1) fxErro("Há mais de um rastreio nesta comp. Selecione uma camada dele.");
+            return ids[0];
+        }
+
+        function camadas(comp, id, tipo) {
+            var r = [], i, m;
+            for (i = 1; i <= comp.numLayers; i++) { m = marca(comp.layer(i)); if (m && m.id === id && (!tipo || m.tipo === tipo)) r.push(comp.layer(i)); }
+            return r;
+        }
+
+        function apagar(ls) { for (var i = ls.length - 1; i >= 0; i--) { ls[i].locked = false; ls[i].remove(); } }
+
+        function novaCamada(comp, nome, id, tipo, extra, ini, fim) {
+            var l = comp.layers.addShape();
+            l.name = nome; l.comment = [TAG, id, tipo, extra || ""].join("|");
+            l.property("ADBE Transform Group").property("ADBE Anchor Point").setValue([0, 0]);
+            l.property("ADBE Transform Group").property("ADBE Position").setValue([0, 0]);
+            l.startTime = 0; l.inPoint = ini; l.outPoint = fim;
+            return l;
+        }
+
+        // tipo: ADBE Slider Control, ADBE Point Control ou ADBE Color Control
+        function efeito(l, tipo, nome, valor) {
+            var e = l.property("ADBE Effect Parade").addProperty(tipo);
+            e.name = nome;
+            if (valor !== undefined) e.property(1).setValue(valor);
+            return e.property(1);
+        }
+
+        function segurar(p) { for (var i = 1; i <= p.numKeys; i++) p.setInterpolationTypeAtKey(i, KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD); }
+
+        function criarDados(comp, nome, id, r, tr, prog) {
+            var ini = tr.f0 * tr.fd, fim = (tr.f0 + tr.n) * tr.fd, v, i, j, t, tp;
+            var d = novaCamada(comp, nome + " dados", id, "dados", r.vagas + "," + r.ligs, ini, fim);
+            function tempo(f) { return (tr.f0 + f) * tr.fd; }
+            for (v = 0; v < r.vagas; v++) {
+                if (prog) prog.passo("Criando keyframes " + (v + 1) + " de " + r.vagas, 88 + 8 * v / r.vagas);
+                var tc = [], vc = [], vt = [], va = [], ti = [0], vi = [0];
+                for (i = 0; i < r.trilhas.length; i++) {
+                    t = r.trilhas[i];
+                    if (t.vaga !== v) continue;
+                    for (j = 0; j < t.c.length; j++) { tc.push(tempo(t.f0 + j)); vc.push(t.c[j]); vt.push(t.t[j]); va.push(t.a[j]); }
+                    if (ti[ti.length - 1] === t.f0) vi[vi.length - 1] = t.id; else { ti.push(t.f0); vi.push(t.id); }
+                    if (t.f0 + t.c.length < tr.n) { ti.push(t.f0 + t.c.length); vi.push(0); }
+                }
+                tp = []; for (i = 0; i < ti.length; i++) tp.push(tempo(ti[i]));
+                var n = dois(v + 1), p;
+                efeito(d, "ADBE Point Control", n + " centro").setValuesAtTimes(tc, vc);
+                efeito(d, "ADBE Point Control", n + " tamanho").setValuesAtTimes(tc, vt);
+                efeito(d, "ADBE Slider Control", n + " area").setValuesAtTimes(tc, va);
+                p = efeito(d, "ADBE Slider Control", n + " ID"); p.setValuesAtTimes(tp, vi); segurar(p);
+            }
+            for (v = 0; v < r.ligs; v++) {
+                var tl = [tempo(0)], vl = [0];
+                for (i = 0; i < r.lig.length; i++) if (r.lig[i][0] === v) {
+                    if (r.lig[i][1] === 0) vl[0] = r.lig[i][2]; else { tl.push(tempo(r.lig[i][1])); vl.push(r.lig[i][2]); }
+                }
+                p = efeito(d, "ADBE Slider Control", "Lig " + dois(v + 1)); p.setValuesAtTimes(tl, vl); segurar(p);
+            }
+            d.guideLayer = true; d.shy = true;
+            return d;
+        }
+
+        // ---------- expressões ----------
+        function exDados(nome) { return 'var d = thisComp.layer("' + nome + ' dados");\n'; }
+        function exVaga(nome, n) {
+            return exDados(nome) + 'var c = d.effect("' + n + ' centro")(1).value, t = d.effect("' + n + ' tamanho")(1).value, id = Math.round(d.effect("' + n + ' ID")(1).value);\n';
+        }
+        function exTamanho(nome, n, igual, dono) {
+            return exVaga(nome, n) + 'var mg = ' + (dono || "") + 'effect("Margem")(1).value, w = Math.max(1, t[0] + 2 * mg), h = Math.max(1, t[1] + 2 * mg);\n' + (igual ? 'w = h = Math.max(w, h);\n' : '');
+        }
+        function exVisivel(nome, n) { return exVaga(nome, n) + 'id > 0 ? 100 : 0'; }
+        function exEfeito(nome) { return 'effect("' + nome + '")(1)'; }
+
+        // Diagonais em um único path: as emendas correm pela borda da caixa
+        function exHachura(nome, n, igual, redonda) {
+            return exTamanho(nome, n, igual) + [
+                'var a = w / 2, b = h / 2, lim = ' + (redonda ? 'Math.sqrt(a * a + b * b)' : 'a + b') + ';',
+                'var s = Math.max(effect("Espaço da hachura")(1).value * 1.4142, lim / 60, 2), pts = [], par = false, k, p, q, r, ant = null;',
+                'for (k = -lim + s / 2; k < lim; k += s) {',
+                redonda ? '  r = a * b * Math.sqrt(Math.max(0, a * a + b * b - k * k)); p = (a * a * k - r) / (a * a + b * b); q = (a * a * k + r) / (a * a + b * b); p = [p, k - p]; q = [q, k - q];'
+                        : '  p = k - b < -a ? [-a, k + a] : [k - b, b]; q = k + b > a ? [a, k - a] : [k + b, -b];',
+                '  if (par) { r = p; p = q; q = r; }',
+                redonda ? '' : '  if (ant && ant[0] != p[0] && ant[1] != p[1]) pts.push(par ? [a, -b] : [-a, b]);',
+                '  pts.push(p); pts.push(q); ant = q; par = !par;',
+                '}',
+                'if (pts.length < 2) pts = [[0, 0], [0, 0]];',
+                'createPath(pts, [], [], false)'].join("\n");
+        }
+
+        function exLigacao(nome, n, tipo) {
+            return exDados(nome) + [
+                'var v = Math.round(d.effect("Lig ' + n + '")(1).value), p = [0, 0], q = [0, 0];',
+                'function nn(k) { return (k < 10 ? "0" : "") + k; }',
+                'if (v > 0) { p = d.effect(nn(Math.floor(v / 100)) + " centro")(1).value; q = d.effect(nn(v % 100) + " centro")(1).value; }',
+                tipo === 1 ? 'createPath([p, q], [], [], false)' :
+                'var x = (q[0] - p[0]) * effect("Curva da ligação")(1).value / 100;',
+                tipo === 2 ? 'createPath([p, q], [[0, 0], [-x, 0]], [[x, 0], [0, 0]], false)' : '',
+                tipo === 3 ? 'createPath([p, [p[0] + x, p[1]], [p[0] + x, q[1]], q], [], [], false)' : ''].join("\n");
+        }
+
+        function exGrade(vertical) {
+            return ['var W = thisComp.width, H = thisComp.height, s = Math.max(effect("Espaço da grade")(1).value, ' + (vertical ? 'W' : 'H') + ' / 150, 2), pts = [], k, par = false;',
+                'for (k = s; k < ' + (vertical ? 'W' : 'H') + '; k += s) {',
+                vertical ? '  pts.push([k, par ? 2 * H : -H]); pts.push([k, par ? -H : 2 * H]);' : '  pts.push([par ? 2 * W : -W, k]); pts.push([par ? -W : 2 * W, k]);',
+                '  par = !par;', '}',
+                'if (pts.length < 2) pts = [[-9, -9], [-9, -9]];',
+                'createPath(pts, [], [], false)'].join("\n");
+        }
+
+        function exTexto(nome, n, op) {
+            var s = exVaga(nome, n) + 'var a = d.effect("' + n + ' area")(1).value, o = [];\n';
+            if (op.tId) s += 'o.push("ID " + (id < 10 ? "0" : "") + id);\n';
+            if (op.tXY) s += 'o.push("X " + Math.round(c[0]) + "  Y " + Math.round(c[1]));\n';
+            if (op.tWH) s += 'o.push(Math.round(t[0]) + " x " + Math.round(t[1]));\n';
+            if (op.tArea) s += 'o.push(Math.round(a) + " px");\n';
+            if (op.tPct) s += 'o.push((100 * a / (thisComp.width * thisComp.height)).toFixed(1) + "%");\n';
+            return s + 'id > 0 ? o.join("\\r") : ""';
+        }
+
+        // ---------- visual ----------
+        function grupo(raiz, nome) { var g = raiz.addProperty("ADBE Vector Group"); g.name = nome; return g; }
+        function dentro(g) { return g.property("ADBE Vectors Group"); }
+        function traco(g, cor, esp) {
+            var s = dentro(g).addProperty("ADBE Vector Graphic - Stroke");
+            s.property("ADBE Vector Stroke Color").expression = exEfeito(cor);
+            s.property("ADBE Vector Stroke Width").expression = exEfeito(esp);
+        }
+        function pintura(g, cor) { dentro(g).addProperty("ADBE Vector Graphic - Fill").property("ADBE Vector Fill Color").expression = exEfeito(cor); }
+        function caminho(g, ex) { dentro(g).addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").expression = ex; }
+        function transf(g, posicao, opacidade) {
+            var t = g.property("ADBE Vector Transform Group");
+            if (posicao) t.property("ADBE Vector Position").expression = posicao;
+            if (opacidade) t.property("ADBE Vector Group Opacity").expression = opacidade;
+            return t;
+        }
+        function forma(g, redonda, ex) {
+            if (redonda) dentro(g).addProperty("ADBE Vector Shape - Ellipse").property("ADBE Vector Ellipse Size").expression = ex;
+            else dentro(g).addProperty("ADBE Vector Shape - Rect").property("ADBE Vector Rect Size").expression = ex;
+        }
+
+        function criarVisual(comp, nome, id, vagas, ligs, op, ini, fim, prog) {
+            var l = novaCamada(comp, nome, id, "visual", "", ini, fim), raiz, v, n, g, ex, i;
+            var SL = "ADBE Slider Control", CO = "ADBE Color Control", caixa = op.forma < 4, igual = op.forma === 1 || op.forma === 3, redonda = op.forma >= 2;
+            efeito(l, SL, "Margem", op.margem);
+            if (caixa) { efeito(l, CO, "Cor da caixa", corHex(op.corCaixa)); efeito(l, SL, "Espessura da caixa", op.espCaixa); }
+            if (caixa && op.preench) { efeito(l, CO, "Cor do preenchimento", corHex(op.corPre)); efeito(l, SL, "Opacidade do preenchimento", op.opPre); }
+            if (caixa && op.preench === 2) { efeito(l, SL, "Espaço da hachura", op.espHach); efeito(l, SL, "Espessura da hachura", 1); }
+            if (op.marcador) { efeito(l, CO, "Cor do marcador", corHex(op.corMarc)); efeito(l, SL, "Tamanho do marcador", op.tamMarc); efeito(l, SL, "Rotação do marcador", 0); }
+            if (op.marcador > 1) efeito(l, SL, "Espessura do marcador", 2);
+            if (op.ligacao && ligs) { efeito(l, CO, "Cor da ligação", corHex(op.corLig)); efeito(l, SL, "Espessura da ligação", op.espLig); }
+            if (op.ligacao > 1 && ligs) efeito(l, SL, "Curva da ligação", 50);
+            if (op.grade) { efeito(l, CO, "Cor da grade", corHex(op.corGrade)); efeito(l, SL, "Espaço da grade", op.espGrade); efeito(l, SL, "Espessura da grade", 1); efeito(l, SL, "Opacidade da grade", 25); }
+            raiz = l.property("ADBE Root Vectors Group");
+
+            // o primeiro grupo fica na frente
+            if (op.marcador) for (v = 1; v <= vagas; v++) {
+                n = dois(v); g = grupo(raiz, "Marcador " + n);
+                if (op.marcador === 1) { forma(g, true, 'var s = effect("Tamanho do marcador")(1).value / 2; [s, s]'); pintura(g, "Cor do marcador"); }
+                else if (op.marcador === 4) {
+                    var pol = dentro(g).addProperty("ADBE Vector Shape - Star");
+                    pol.property("ADBE Vector Star Type").setValue(2);
+                    pol.property("ADBE Vector Star Points").setValue(op.lados);
+                    pol.property("ADBE Vector Star Outer Radius").expression = 'effect("Tamanho do marcador")(1) / 2';
+                    traco(g, "Cor do marcador", "Espessura do marcador");
+                } else { caminho(g, 'var s = effect("Tamanho do marcador")(1).value / 2; createPath([[-s, 0], [s, 0], [0, 0], [0, -s], [0, s]], [], [], false)'); traco(g, "Cor do marcador", "Espessura do marcador"); }
+                transf(g, exVaga(nome, n) + 'c', exVisivel(nome, n)).property("ADBE Vector Rotation").expression = 'effect("Rotação do marcador")(1)' + (op.marcador === 3 ? ' + 45' : '');
+            }
+            if (caixa) for (v = 1; v <= vagas; v++) {
+                if (prog) prog.passo("Desenhando " + v + " de " + vagas, 96 + 3 * v / vagas);
+                n = dois(v); g = grupo(raiz, "Caixa " + n); ex = exTamanho(nome, n, igual) + '[w, h]';
+                forma(g, redonda, ex); traco(g, "Cor da caixa", "Espessura da caixa");
+                transf(g, exVaga(nome, n) + 'c', exVisivel(nome, n));
+            }
+            if (caixa && op.preench) for (v = 1; v <= vagas; v++) {
+                n = dois(v); g = grupo(raiz, "Preenchimento " + n);
+                if (op.preench === 1) { forma(g, redonda, exTamanho(nome, n, igual) + '[w, h]'); pintura(g, "Cor do preenchimento"); }
+                else { caminho(g, exHachura(nome, n, igual, redonda)); traco(g, "Cor do preenchimento", "Espessura da hachura"); }
+                transf(g, exVaga(nome, n) + 'c', exVaga(nome, n) + 'id > 0 ? effect("Opacidade do preenchimento")(1) : 0');
+            }
+            if (op.ligacao) for (i = 1; i <= ligs; i++) {
+                n = dois(i); g = grupo(raiz, "Ligação " + n);
+                caminho(g, exLigacao(nome, n, op.ligacao)); traco(g, "Cor da ligação", "Espessura da ligação");
+                transf(g, null, exDados(nome) + 'd.effect("Lig ' + n + '")(1) > 0 ? 100 : 0');
+            }
+            if (op.grade) {
+                g = grupo(raiz, "Grade"); caminho(g, exGrade(true)); caminho(g, exGrade(false)); traco(g, "Cor da grade", "Espessura da grade");
+                transf(g, null, exEfeito("Opacidade da grade"));
+            }
+            criarTextos(comp, l, nome, id, vagas, op, ini, fim);
+            return l;
+        }
+
+        function criarTextos(comp, l, nome, id, vagas, op, ini, fim) {
+            var linhas = (op.tId ? 1 : 0) + (op.tXY ? 1 : 0) + (op.tWH ? 1 : 0) + (op.tArea ? 1 : 0) + (op.tPct ? 1 : 0), v, n, t, p, doc, entre = op.tamTxt * 1.2;
+            var igual = op.forma === 1 || op.forma === 3;
+            if (linhas) for (v = vagas; v >= 1; v--) {
+                n = dois(v); t = comp.layers.addText("ID"); t.name = nome + " texto " + n; t.comment = [TAG, id, "texto", ""].join("|");
+                t.startTime = 0; t.inPoint = ini; t.outPoint = fim;
+                p = t.property("ADBE Text Properties").property("ADBE Text Document"); doc = p.value;
+                doc.resetCharStyle(); doc.fontSize = op.tamTxt; doc.applyFill = true; doc.fillColor = corHex(op.corTxt); doc.applyStroke = false;
+                doc.justification = ParagraphJustification.LEFT_JUSTIFY; doc.leading = entre;
+                doc.font = op.fonte || "ArialMT";
+                p.setValue(doc); p.expression = exTexto(nome, n, op);
+                t.parent = l;
+                t.property("ADBE Transform Group").property("ADBE Position").expression = exTamanho(nome, n, igual, 'thisComp.layer("' + nome + '").') +
+                    (op.posTxt ? '[c[0] - w / 2, c[1] + h / 2 + ' + Math.round(op.tamTxt * 1.1) + ']' : '[c[0] - w / 2, c[1] - h / 2 - ' + Math.round(op.tamTxt * 0.4 + (linhas - 1) * entre) + ']');
+            }
+        }
+
+        // ---------- ações ----------
+        function nomeLivre(comp) {
+            var k = 1, i, usado = true;
+            while (usado) { usado = false; for (i = 1; i <= comp.numLayers; i++) if (comp.layer(i).name === "Rastreio " + k || comp.layer(i).name === "Rastreio " + k + " dados") usado = true; if (usado) k++; }
+            return "Rastreio " + k;
+        }
+
+        function selecionar(comp, l) { for (var i = 1; i <= comp.numLayers; i++) comp.layer(i).selected = false; l.selected = true; }
+
+        function acaoRastrear() {
+            acao("Rastrear", function () {
+                var comp = fxCompAtiva(), s = comp.selectedLayers, op = opcoes(), prog, id = String(new Date().getTime());
+                if (s.length !== 1) fxErro("Selecione uma única camada: a do vídeo que será analisado.");
+                if (marca(s[0])) fxErro("Essa camada foi criada pelo painel. Selecione a camada do vídeo.");
+                if (!(s[0] instanceof AVLayer) || !s[0].hasVideo) fxErro("A camada selecionada não tem imagem.");
+                var tr = trecho(comp, s[0]), r;
+                prog = novoProgresso("Preparando");
+                try {
+                    r = detectar(comp, s[0], tr, op, prog);
+                    if (!r.vagas) fxErro("Nenhuma região encontrada. Aumente a sensibilidade, diminua o tamanho mínimo" + (op.modo ? "" : " ou confira a cor") + ".");
+                    var nome = nomeLivre(comp);
+                    try {
+                        var d = criarDados(comp, nome, id, r, tr, prog);
+                        var l = criarVisual(comp, nome, id, r.vagas, r.ligs, op, d.inPoint, d.outPoint, prog);
+                        selecionar(comp, l);
+                    } catch (e) { apagar(camadas(comp, id)); throw e; }
+                } finally { prog.fechar(); }
+                avisar(r.total + " região(ões) em " + nome + (r.fora ? "; " + r.fora + " passaram do máximo" : ""));
+            });
+        }
+
+        function acaoAtualizar() {
+            acao("Atualizar visual", function () {
+                var comp = fxCompAtiva(), id = achar(comp), d = camadas(comp, id, "dados")[0], op = opcoes();
+                if (!d) fxErro("A camada de dados deste rastreio foi apagada. Rastreie de novo.");
+                var n = marca(d).extra.split(","), nome = d.name.replace(/ dados$/, "");
+                if (nome === d.name) fxErro("A camada de dados foi renomeada. O nome precisa terminar em \" dados\".");
+                apagar(camadas(comp, id, "visual").concat(camadas(comp, id, "texto")));
+                selecionar(comp, criarVisual(comp, nome, id, Number(n[0]), Number(n[1]), op, d.inPoint, d.outPoint, null));
+                avisar("Visual de " + nome + " atualizado, sem analisar de novo.");
+            });
+        }
+
+        function acaoLimpar() {
+            acao("Limpar", function () {
+                var comp = fxCompAtiva(), ls = camadas(comp, achar(comp)), n = ls.length;
+                apagar(ls); avisar(n + " camada(s) do rastreio removida(s).");
+            });
+        }
+
+        // ---------- presets ----------
+        var PADRAO = {forma: 0, preench: 0, corCaixa: "#5AFFAA", espCaixa: 2, margem: 0, corPre: "#5AFFAA", opPre: 30, espHach: 12,
+            marcador: 2, lados: 6, corMarc: "#FFFFFF", tamMarc: 14, ligacao: 1, corLig: "#FFFFFF", espLig: 1, grade: false, corGrade: "#FFFFFF", espGrade: 120,
+            tId: true, tXY: true, tWH: false, tArea: false, tPct: false, corTxt: "#FFFFFF", tamTxt: 22, posTxt: 0, fonte: ""};
+        var PRONTOS = [
+            ["HUD verde", {}],
+            ["Mínimo", {corCaixa: "#FFFFFF", espCaixa: 1, marcador: 0, ligacao: 0, tXY: false}],
+            ["Alvo vermelho", {forma: 3, corCaixa: "#FF3B30", margem: 10, marcador: 3, corMarc: "#FF3B30", ligacao: 0, corTxt: "#FF3B30"}],
+            ["Rede de pontos", {forma: 4, marcador: 1, tamMarc: 20, ligacao: 2, espLig: 2, tId: false, tXY: false}],
+            ["Hachura amarela", {preench: 2, corCaixa: "#FFD60A", corPre: "#FFD60A", opPre: 60, marcador: 0, ligacao: 0, tXY: false, tWH: true, corTxt: "#FFD60A"}],
+            ["Circuito azul", {forma: 1, corCaixa: "#32C5FF", preench: 1, corPre: "#32C5FF", opPre: 15, marcador: 4, corMarc: "#32C5FF", ligacao: 3, corLig: "#32C5FF", espLig: 2, corTxt: "#32C5FF"}],
+            ["Análise completa", {marcador: 2, grade: true, espCaixa: 1, tWH: true, tArea: true, tPct: true, tamTxt: 16}]
+        ];
+        var salvos = [];
+
+        function arquivoPresets() { return new File(Folder.userData.fsName + "/MesmoTools/rastreio_presets.txt"); }
+        function misturar(o) { var r = {}, k; for (k in PADRAO) if (PADRAO.hasOwnProperty(k)) r[k] = o.hasOwnProperty(k) ? o[k] : PADRAO[k]; return r; }
+
+        function lerPresets() {
+            var f = arquivoPresets(), ln, i, j, p, kv, o; salvos = [];
+            if (!f.exists) return;
+            ln = fxLer(f).replace(/\r/g, "").split("\n");
+            for (i = 0; i < ln.length; i++) {
+                p = ln[i].split("\t"); if (p.length < 2) continue; o = {};
+                for (j = 1; j < p.length; j++) {
+                    kv = p[j].split("="); if (!PADRAO.hasOwnProperty(kv[0])) continue;
+                    o[kv[0]] = typeof PADRAO[kv[0]] === "number" ? Number(kv[1]) || 0 : (typeof PADRAO[kv[0]] === "boolean" ? kv[1] === "true" : kv[1]);
+                }
+                salvos.push([p[0], o]);
+            }
+        }
+
+        function gravarPresets() {
+            var s = [], i, k, l; fxPasta(Folder.userData.fsName + "/MesmoTools");
+            for (i = 0; i < salvos.length; i++) { l = [salvos[i][0]]; for (k in PADRAO) if (salvos[i][1].hasOwnProperty(k)) l.push(k + "=" + salvos[i][1][k]); s.push(l.join("\t")); }
+            fxEscrever(arquivoPresets(), s.join("\n"));
+        }
+
+        function listarPresets(nome) {
+            var i, t = PRONTOS.concat(salvos); ui.travado = true; ui.preset.removeAll();
+            for (i = 0; i < t.length; i++) { ui.preset.add("item", t[i][0]); if (t[i][0] === nome) ui.preset.selection = i; }
+            if (!ui.preset.selection) ui.preset.selection = 0;
+            ui.travado = false;
+        }
+
+        function aplicarPreset() {
+            if (ui.travado || !ui.preset.selection) return;
+            var o = misturar(PRONTOS.concat(salvos)[ui.preset.selection.index][1]), k;
+            for (k in o) if (o.hasOwnProperty(k) && campos[k]) campos[k].por(o[k]);
+            ui.lados.enabled = o.marcador === 4;
+        }
+
+        function acaoSalvarPreset() {
+            var nome = prompt("Nome do preset", "Meu preset"), i, op = opcoes();
+            if (!nome) return;
+            nome = nome.replace(/[\t\r\n]/g, " ");
+            for (i = 0; i < PRONTOS.length; i++) if (PRONTOS[i][0] === nome) { uiAlert("Esse nome é de um preset pronto. Escolha outro."); return; }
+            for (i = salvos.length - 1; i >= 0; i--) if (salvos[i][0] === nome) salvos.splice(i, 1);
+            salvos.push([nome, misturar(op)]);
+            try { gravarPresets(); listarPresets(nome); avisar("Preset \"" + nome + "\" salvo."); }
+            catch (e) { uiAlert(fxMensagem(e)); }
+        }
+
+        function acaoExcluirPreset() {
+            var i = ui.preset.selection ? ui.preset.selection.index - PRONTOS.length : -1;
+            if (i < 0) { uiAlert("Só dá para excluir os presets que você salvou."); return; }
+            if (!confirm("Excluir o preset?" + "\n" + salvos[i][0], true)) return;
+            salvos.splice(i, 1);
+            try { gravarPresets(); listarPresets(""); aplicarPreset(); } catch (e) { uiAlert(fxMensagem(e)); }
+        }
+
+        // ---------- interface ----------
+        function opcoes() { var o = {}, k; for (k in campos) if (campos.hasOwnProperty(k)) o[k] = campos[k].ler(); o.largura = [256, 400, 640][o.qualidade]; return o; }
+
+        function listarFontes() {
+            var atual = campos.fonte.ler(), fam, i, j, f, r = [];
+            if (!app.fonts) { uiAlert("Esta versão do After não informa as fontes. Troque a fonte nas camadas de texto."); return; }
+            fam = app.fonts.allFonts;
+            for (i = 0; i < fam.length; i++) {
+                f = fam[i][0];
+                for (j = 0; j < fam[i].length; j++) if (fam[i][j].styleName === "Regular") { f = fam[i][j]; break; }
+                if (f) r.push([f.familyName, f.postScriptName]);
+            }
+            r.sort(function (a, b) { return a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1; });
+            ui.fontes = [""]; ui.fonte.removeAll(); ui.fonte.add("item", "Arial (padrão)");
+            for (i = 0; i < r.length; i++) { ui.fontes.push(r[i][1]); ui.fonte.add("item", r[i][0]); }
+            campos.fonte.por(atual);
+            avisar(r.length + " famílias de fonte.");
+        }
+
+        function montar(tab) {
+            tab.orientation = "column";
+            tab.alignChildren = ["fill", "top"];
+            tab.spacing = 4;
+            tab.margins = [0, 3, 0, 0];
+
+            var g, a;
+            var paginas = {};
+
+            function numero(g, k, v, min, max, dica) {
+                var e = g.add("edittext", undefined, String(v));
+                e.characters = 4;
+                e.helpTip = dica || "";
+                campos[k] = {
+                    ler: function () {
+                        var n = parseLocalizedNumber(e.text);
+                        if (isNaN(n)) n = v;
+                        n = limitar(n, min, max);
+                        e.text = String(n);
+                        return n;
+                    },
+                    por: function (x) { e.text = String(x); }
+                };
+                return e;
+            }
+
+            function ajuste(p, t, k, v, dica) {
+                var e = fxAjuste(p, t, v, dica);
+                campos[k] = {
+                    ler: function () {
+                        var n = parseLocalizedNumber(e.text);
+                        if (isNaN(n)) n = v;
+                        n = limitar(n, 0, 100);
+                        e.text = String(n);
+                        return n;
+                    },
+                    por: function (x) { e.text = String(x); }
+                };
+            }
+
+            function lista(g, k, itens, i, dica) {
+                var d = uiFlex(g.add("dropdownlist", undefined, itens), 70);
+                d.selection = i;
+                d.helpTip = dica || "";
+                campos[k] = {
+                    ler: function () { return d.selection ? d.selection.index : 0; },
+                    por: function (x) { d.selection = limitar(x, 0, itens.length - 1); }
+                };
+                return d;
+            }
+
+            function marcar(g, k, t, v) {
+                var c = g.add("checkbox", undefined, t);
+                c.value = v;
+                campos[k] = {ler: function () { return c.value; }, por: function (x) { c.value = x; }};
+                return c;
+            }
+
+            // amostra (clique abre o seletor de cor) + campo hexadecimal
+            function cor(g, k, v) {
+                var b = g.add("button", undefined, "");
+                b.preferredSize = [22, 20];
+                b.helpTip = "Escolher a cor";
+                var e = g.add("edittext", undefined, v);
+                e.characters = 8;
+
+                b.onDraw = function (state) {
+                    var gr = this.graphics, c = corHex(e.text);
+                    uiRoundRect(gr, 0, 0, this.size[0], this.size[1], 4);
+                    gr.fillPath(uiBrush(gr, [c[0], c[1], c[2], 1]));
+                    uiRoundRect(gr, 0.5, 0.5, this.size[0] - 1, this.size[1] - 1, 4);
+                    gr.strokePath(uiPen(gr, state.mouseOver ? THEME.text : THEME.line, 1));
+                };
+                b.onClick = function () {
+                    var c = corHex(e.text);
+                    var n = $.colorPicker(Math.round(c[0] * 255) * 65536 + Math.round(c[1] * 255) * 256 + Math.round(c[2] * 255));
+                    if (n >= 0) { e.text = hexCor(n); uiRedraw(b); }
+                };
+                e.onChange = function () { uiRedraw(b); };
+                campos[k] = {ler: function () { return e.text; }, por: function (x) { e.text = x; uiRedraw(b); }};
+            }
+
+            function mostrar(v) {
+                for (var k in paginas) if (paginas.hasOwnProperty(k)) uiSetShown(paginas[k], k === v);
+                requestRelayout();
+            }
+
+            var seg = uiSegmented(tab, [
+                {value: "det", label: "Detecção", icon: "capture", tip: "O que procurar no vídeo"},
+                {value: "vis", label: "Visual", icon: "shape", tip: "Caixas, marcadores, ligações e grade"},
+                {value: "txt", label: "Textos", icon: "text", tip: "Informações escritas ao lado de cada caixa"}
+            ], mostrar);
+
+            function pagina(k) {
+                var a = tab.add("group");
+                a.orientation = "column";
+                a.alignment = ["fill", "top"];
+                a.alignChildren = ["fill", "top"];
+                a.spacing = 4;
+                paginas[k] = a;
+                return a;
+            }
+
+            a = pagina("det");
+            g = fxLinha(a); fxRotulo(g, "Seguir por");
+            ui.modo = lista(g, "modo", ["Cor", "Movimento (câmera parada)"], 1, "Movimento compara cada quadro com o fundo parado.");
+            g = fxLinha(a); fxRotulo(g, "Cor"); cor(g, "cor", "#FF0000"); ui.gCor = g;
+            ui.gCor.enabled = false;
+            ui.modo.onChange = function () { ui.gCor.enabled = campos.modo.ler() === 0; };
+            ajuste(a, "Sensibilidade", "sens", 50, "Mais alto pega diferenças menores, ou cores mais distantes da escolhida.");
+            ajuste(a, "Juntar partes", "juntar", 15, "Mais alto une pedaços próximos em uma caixa só.");
+            ajuste(a, "Suavização", "suav", 35, "Mais alto deixa as caixas mais estáveis.");
+            g = fxLinha(a); fxRotulo(g, "Tamanho mín."); numero(g, "minimo", 40, 1, 5000, "Ignora regiões menores que um quadrado com este lado."); uiLabel(g, "px");
+            g = fxLinha(a); fxRotulo(g, "Máx. de caixas"); numero(g, "maximo", 10, 1, MAX_CAIXAS, "Caixas ao mesmo tempo, até 30."); uiLabel(g, "Vida mín."); numero(g, "vida", 8, 1, 500, "Ignora regiões que duram menos quadros que isto.");
+            g = fxLinha(a); fxRotulo(g, "Qualidade"); lista(g, "qualidade", ["Rápida", "Normal", "Fina"], 1, "Tamanho da imagem usada na análise."); uiLabel(g, "1 a cada"); numero(g, "passo", 1, 1, 10, "Analisa um quadro a cada N. Acelera vídeos longos.");
+
+            a = pagina("vis");
+            g = fxLinha(a); fxRotulo(g, "Caixa"); lista(g, "forma", ["Retângulo", "Quadrado", "Elipse", "Círculo", "Nenhuma"], 0); cor(g, "corCaixa", PADRAO.corCaixa);
+            g = fxLinha(a); fxRotulo(g, "Espessura"); numero(g, "espCaixa", 2, 0, 100); uiLabel(g, "Margem"); numero(g, "margem", 0, -500, 500, "Folga em volta da região, em pixels.");
+            g = fxLinha(a); fxRotulo(g, "Preencher"); lista(g, "preench", ["Nada", "Liso", "Hachura"], 0); cor(g, "corPre", PADRAO.corPre);
+            g = fxLinha(a); fxRotulo(g, "Opacidade"); numero(g, "opPre", 30, 0, 100); uiLabel(g, "Hachura"); numero(g, "espHach", 12, 2, 500, "Distância entre as linhas da hachura.");
+            g = fxLinha(a); fxRotulo(g, "Marcador"); ui.marcador = lista(g, "marcador", ["Nenhum", "Ponto", "Mais", "Cruz", "Polígono"], 2); cor(g, "corMarc", PADRAO.corMarc);
+            g = fxLinha(a); fxRotulo(g, "Tamanho"); numero(g, "tamMarc", 14, 1, 1000); uiLabel(g, "Lados"); ui.lados = numero(g, "lados", 6, 3, 12); ui.lados.enabled = false;
+            ui.marcador.onChange = function () { ui.lados.enabled = campos.marcador.ler() === 4; };
+            g = fxLinha(a); fxRotulo(g, "Ligações"); lista(g, "ligacao", ["Nenhuma", "Retas", "Curvas", "Degrau"], 1); cor(g, "corLig", PADRAO.corLig);
+            g = fxLinha(a); fxRotulo(g, "Espessura"); numero(g, "espLig", 1, 0, 100);
+            g = fxLinha(a); marcar(g, "grade", "Grade", false).preferredSize.width = 80; numero(g, "espGrade", 120, 2, 5000, "Distância entre as linhas da grade."); cor(g, "corGrade", PADRAO.corGrade);
+
+            a = pagina("txt");
+            g = fxLinha(a); marcar(g, "tId", "ID", true); marcar(g, "tXY", "Coordenadas", true); marcar(g, "tWH", "Tamanho", false);
+            g = fxLinha(a); marcar(g, "tArea", "Área", false); marcar(g, "tPct", "% da comp", false);
+            g = fxLinha(a); fxRotulo(g, "Cor"); cor(g, "corTxt", PADRAO.corTxt);
+            g = fxLinha(a); fxRotulo(g, "Tamanho"); numero(g, "tamTxt", 22, 1, 500); lista(g, "posTxt", ["Acima", "Abaixo"], 0);
+            g = fxLinha(a); fxRotulo(g, "Fonte");
+            ui.fontes = [""];
+            ui.fonte = uiFlex(g.add("dropdownlist", undefined, ["Arial (padrão)"]), 70);
+            ui.fonte.selection = 0;
+            uiButton(g, "Listar", {tip: "Carrega as fontes instaladas.", width: 50}).onClick = listarFontes;
+            campos.fonte = {
+                ler: function () { return ui.fonte.selection ? ui.fontes[ui.fonte.selection.index] : ""; },
+                por: function (x) {
+                    for (var i = 0; i < ui.fontes.length; i++) if (ui.fontes[i] === x) { ui.fonte.selection = i; return; }
+                    ui.fontes.push(x);
+                    ui.fonte.add("item", x);
+                    ui.fonte.selection = ui.fontes.length - 1;
+                }
+            };
+
+            g = fxLinha(tab);
+            fxRotulo(g, "Preset", 44);
+            ui.preset = uiFlex(g.add("dropdownlist", undefined, []), 70);
+            ui.preset.onChange = aplicarPreset;
+            uiIconButton(g, {icon: "save", tip: "Salva o visual atual como preset."}).onClick = acaoSalvarPreset;
+            uiIconButton(g, {icon: "trash", tip: "Exclui um preset salvo por você."}).onClick = acaoExcluirPreset;
+
+            var go = uiIconButton(tab, {icon: "capture", label: "RASTREAR", primary: true, height: 24,
+                tip: "Selecione a camada do vídeo. Usa a área de trabalho da comp."});
+            go.alignment = ["fill", "top"];
+            go.onClick = acaoRastrear;
+
+            g = fxLinha(tab);
+            fxBotao(g, "Atualizar visual", "Refaz as camadas com o visual atual, sem analisar de novo.", acaoAtualizar);
+            fxBotao(g, "Limpar", "Remove as camadas, os keyframes e as expressões do rastreio.", acaoLimpar);
+
+            ui.status = addStatus(tab, "Selecione a camada do vídeo.");
+
+            try { lerPresets(); } catch (e) {}
+            listarPresets("");
+            seg.select("det");
+        }
+
+        return {build: montar};
+    })();
+
+    // ================================================================
+    // FÍSICA — abre a janela Mesmo Fisica (extensão CEP em cep/, copiada
+    // pelo instalador). Fica fora do painel por causa da prévia ao vivo.
+    // ================================================================
+
+    function buildFisicaTab(tab) {
+        tab.orientation = "column";
+        tab.alignChildren = ["fill", "top"];
+        tab.spacing = 4;
+        tab.margins = [0, 3, 0, 0];
+
+        var btn = uiIconButton(tab, {icon: "physics", label: "ABRIR FÍSICA", primary: true, height: 24,
+            tip: "Gravidade, colisões, ligações, água e portais, com prévia ao vivo. Abre em uma janela separada."});
+        btn.alignment = ["fill", "top"];
+        var status = addStatus(tab, "Abre em uma janela separada.");
+
+        btn.onClick = function () {
+            var id = app.findMenuCommandId("Mesmo Fisica"); // nome do menu, sem acento
+            if (!id) {
+                status.text = "A janela do Física não está instalada.";
+                uiAlert("A janela do Física não está instalada.\n\nFeche o After, rode \"Instalar Mesmo Tools - Windows.bat\" e abra de novo. Só no Windows.");
+                return;
+            }
+            app.executeCommand(id);
+            status.text = "Janela do Física aberta.";
+        };
+    }
+
     function buildUI(thisObj) {
         var win = (thisObj instanceof Panel)
             ? thisObj
@@ -7661,6 +8947,14 @@
                     {label: "Ajustes", build: buildCompsTab, width: 300},
                     {label: "Duplicar", build: buildDuplicaTab, width: 300},
                     {label: "3D / Blur", build: build3DTab, width: 270}
+                ]
+            },
+            {
+                label: "Efeitos", abbr: "FX", tip: "Linha Central, Rastreio e Física (só Windows)",
+                tools: [
+                    {label: "Linha Central", build: LINHA_CENTRAL.build, width: 300},
+                    {label: "Rastreio", build: RASTREIO.build, width: 300},
+                    {label: "Física", build: buildFisicaTab, width: 200}
                 ]
             },
             {
@@ -8036,6 +9330,874 @@
             layerOrder: options.layerOrder === "bottomToTop" ? "bottomToTop" : "topToBottom"
         });
     };
+
+    // ---------- código da detecção ----------
+    // Não edite aqui: mude tools/deteccao/ e rode tools/build_deteccao.py.
+
+    // <LINHA_PS> gerado por tools/build_deteccao.py
+    var LINHA_PS = [
+        "param([string]$id)",
+        "$ErrorActionPreference = 'Stop'",
+        "$b = Join-Path $PSScriptRoot $id",
+        "try {",
+        "    $p = [IO.File]::ReadAllLines(\"$b.par\")",
+        "    $n = $p | Where-Object { $_ -ne '' } | ForEach-Object { [double]::Parse($_, [Globalization.CultureInfo]::InvariantCulture) }",
+        "    Add-Type -Path (Join-Path $PSScriptRoot 'LinhaCentral.cs') -ReferencedAssemblies 'System.Core', 'System.Drawing'",
+        "    [void][LinhaCentral]::Run(\"$b.png\", \"$b.txt\", [int]$n[0], ($n[1] -eq 1), $n[2], $n[3], $n[4], $n[5], $n[6], [int]$n[7])",
+        "} catch {",
+        "    [IO.File]::WriteAllText(\"$b.txt\", 'ERRO ' + $_.Exception.Message + \"`nFIM\")",
+        "}"
+    ];
+    // </LINHA_PS>
+
+    // <LINHA_CS> gerado por tools/build_deteccao.py
+    var LINHA_CS = [
+        "using System;",
+        "using System.Collections.Generic;",
+        "using System.Drawing;",
+        "using System.Drawing.Imaging;",
+        "using System.Globalization;",
+        "using System.IO;",
+        "using System.Runtime.InteropServices;",
+        "using System.Text;",
+        "",
+        "public static class LinhaCentral",
+        "{",
+        "    static int W, H;",
+        "    static float[] D;",
+        "    static bool[] K;",
+        "    static readonly int[] DX = { 0, 1, 0, -1, 1, 1, -1, -1 };",
+        "    static readonly int[] DY = { -1, 0, 1, 0, -1, 1, 1, -1 };",
+        "",
+        "    class Edge { public List<int> P; public int A = -1, B = -1; public bool Dead; }",
+        "    class End { public int E, Side, Cut; public double Dx, Dy, Px, Py; public int Node; }",
+        "    struct V { public double X, Y; public V(double x, double y) { X = x; Y = y; } }",
+        "    class Stroke { public List<V[]> Bez = new List<V[]>(); public bool Closed; public double Width, Len; }",
+        "",
+        "    // origem: 0 auto, 1 transparencia, 2 claro/escuro, 3 claro/escuro com fundo irregular",
+        "    public static string Run(string png, string saida, int origem, bool inverter, double sens,",
+        "                             double suav, double limpeza, double compW, double compH, int maxTracos)",
+        "    {",
+        "        float[] g = Load(png, ref origem, inverter, sens);",
+        "        bool[] B = Threshold(g, origem, sens);",
+        "        RemoveSmall(B, (int)Math.Max(6, 12 * limpeza));",
+        "        Distance(B);",
+        "        if (FillHoles(B, limpeza)) Distance(B);",
+        "        Thin(B);",
+        "        List<Stroke> s = Trace(suav, limpeza);",
+        "        s.Sort(delegate(Stroke a, Stroke b) { return b.Len.CompareTo(a.Len); });",
+        "        int total = s.Count;",
+        "        if (s.Count > maxTracos) s.RemoveRange(maxTracos, s.Count - maxTracos);",
+        "        double kx = compW / W, ky = compH / H;",
+        "        StringBuilder o = new StringBuilder();",
+        "        CultureInfo c = CultureInfo.InvariantCulture;",
+        "        o.Append(\"OK \").Append(total).Append(' ').Append(origem).Append('\\n');",
+        "        foreach (Stroke t in s)",
+        "        {",
+        "            int n = t.Bez.Count;",
+        "            o.Append(\"T \").Append((t.Width * (kx + ky) / 2).ToString(\"0.##\", c)).Append(' ').Append(t.Closed ? 1 : 0)",
+        "             .Append(' ').Append((t.Len * (kx + ky) / 2).ToString(\"0.##\", c)).Append('\\n');",
+        "            int m = t.Closed ? n : n + 1;",
+        "            for (int i = 0; i < m; i++)",
+        "            {",
+        "                V p, a, b;",
+        "                if (i < n) { p = t.Bez[i][0]; b = t.Bez[i][1]; } else { p = t.Bez[n - 1][3]; b = p; }",
+        "                if (i > 0) a = t.Bez[i - 1][2]; else a = t.Closed ? t.Bez[n - 1][2] : p;",
+        "                double[] q = { p.X * kx, p.Y * ky, (a.X - p.X) * kx, (a.Y - p.Y) * ky, (b.X - p.X) * kx, (b.Y - p.Y) * ky };",
+        "                for (int j = 0; j < 6; j++) { if (j > 0) o.Append(' '); o.Append(q[j].ToString(\"0.##\", c)); }",
+        "                o.Append('\\n');",
+        "            }",
+        "        }",
+        "        o.Append(\"FIM\\n\");",
+        "        File.WriteAllText(saida, o.ToString(), new ASCIIEncoding());",
+        "        return total.ToString();",
+        "    }",
+        "",
+        "    static float[] Load(string png, ref int origem, bool inverter, double sens)",
+        "    {",
+        "        byte[] px;",
+        "        using (Bitmap src = new Bitmap(png))",
+        "        using (Bitmap bmp = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb))",
+        "        {",
+        "            using (Graphics gr = Graphics.FromImage(bmp))",
+        "            {",
+        "                gr.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;",
+        "                gr.DrawImage(src, new Rectangle(0, 0, src.Width, src.Height), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel);",
+        "            }",
+        "            W = bmp.Width; H = bmp.Height;",
+        "            BitmapData d = bmp.LockBits(new Rectangle(0, 0, W, H), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);",
+        "            px = new byte[W * H * 4];",
+        "            for (int y = 0; y < H; y++) Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), px, y * W * 4, W * 4);",
+        "            bmp.UnlockBits(d);",
+        "        }",
+        "        int N = W * H, op = 0, x0 = W, x1 = -1, y0 = H, y1 = -1;",
+        "        for (int i = 0; i < N; i++) if (px[i * 4 + 3] > 127)",
+        "        {",
+        "            op++; int x = i % W, y = i / W;",
+        "            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;",
+        "        }",
+        "        if (op == 0) throw new Exception(\"VAZIO\");",
+        "        if (origem == 0) origem = op > 0.9 * (x1 - x0 + 1.0) * (y1 - y0 + 1.0) && op > 0.02 * N ? 2 : 1;",
+        "        float[] g = new float[N];",
+        "        if (origem == 1)",
+        "        {",
+        "            for (int i = 0; i < N; i++) g[i] = px[i * 4 + 3];",
+        "            return g;",
+        "        }",
+        "        // claro/escuro: o fundo e a cor mais comum; linha = o que difere dele",
+        "        int[] h = new int[256];",
+        "        for (int i = 0; i < N; i++)",
+        "        {",
+        "            g[i] = 0.114f * px[i * 4] + 0.587f * px[i * 4 + 1] + 0.299f * px[i * 4 + 2];",
+        "            if (px[i * 4 + 3] > 127) h[(int)g[i]]++;",
+        "        }",
+        "        int t = Otsu(h); long dark = 0, all = 0;",
+        "        for (int i = 0; i < 256; i++) { all += h[i]; if (i <= t) dark += h[i]; }",
+        "        bool darkLines = dark < all - dark;",
+        "        if (inverter) darkLines = !darkLines;",
+        "        for (int i = 0; i < N; i++)",
+        "        {",
+        "            if (px[i * 4 + 3] <= 127) g[i] = -1;",
+        "            else if (darkLines) g[i] = 255 - g[i];",
+        "        }",
+        "        if (origem == 3) Flatten(g);",
+        "        for (int i = 0; i < N; i++) if (g[i] < 0) g[i] = 0;",
+        "        return Blur(g, 0.8);",
+        "    }",
+        "",
+        "    static void Flatten(float[] g)",
+        "    {",
+        "        int R = Math.Max(12, Math.Min(W, H) / 16), w1 = W + 1;",
+        "        double[] s = new double[w1 * (H + 1)]; int[] n = new int[w1 * (H + 1)];",
+        "        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)",
+        "        {",
+        "            float v = g[y * W + x]; int q = (y + 1) * w1 + x + 1;",
+        "            s[q] = s[q - 1] + s[q - w1] - s[q - w1 - 1] + (v >= 0 ? v : 0);",
+        "            n[q] = n[q - 1] + n[q - w1] - n[q - w1 - 1] + (v >= 0 ? 1 : 0);",
+        "        }",
+        "        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)",
+        "        {",
+        "            int i = y * W + x; if (g[i] < 0) continue;",
+        "            int a = Math.Max(0, x - R), b = Math.Min(W, x + R + 1), c = Math.Max(0, y - R), d = Math.Min(H, y + R + 1);",
+        "            double m = (s[d * w1 + b] - s[c * w1 + b] - s[d * w1 + a] + s[c * w1 + a]) /",
+        "                       Math.Max(1, n[d * w1 + b] - n[c * w1 + b] - n[d * w1 + a] + n[c * w1 + a]);",
+        "            g[i] = (float)Math.Max(0, Math.Min(255, g[i] - m));",
+        "        }",
+        "    }",
+        "",
+        "    static float[] Blur(float[] g, double sg)",
+        "    {",
+        "        int r = (int)Math.Ceiling(sg * 3); double[] k = new double[2 * r + 1]; double t = 0;",
+        "        for (int i = -r; i <= r; i++) t += k[i + r] = Math.Exp(-i * i / (2 * sg * sg));",
+        "        float[] a = new float[g.Length], b = new float[g.Length];",
+        "        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)",
+        "        { double v = 0; for (int i = -r; i <= r; i++) v += k[i + r] * g[y * W + Math.Max(0, Math.Min(W - 1, x + i))]; a[y * W + x] = (float)(v / t); }",
+        "        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)",
+        "        { double v = 0; for (int i = -r; i <= r; i++) v += k[i + r] * a[Math.Max(0, Math.Min(H - 1, y + i)) * W + x]; b[y * W + x] = (float)(v / t); }",
+        "        return b;",
+        "    }",
+        "",
+        "    static int Otsu(int[] h)",
+        "    {",
+        "        double n = 0, sum = 0, nb = 0, sb = 0, best = -1; int t0 = 127, t1 = 127;",
+        "        for (int i = 0; i < 256; i++) { n += h[i]; sum += (double)i * h[i]; }",
+        "        for (int i = 0; i < 255; i++)",
+        "        {",
+        "            nb += h[i]; sb += (double)i * h[i];",
+        "            if (nb == 0 || nb == n) continue;",
+        "            double d = sb / nb - (sum - sb) / (n - nb), v = nb * (n - nb) * d * d;",
+        "            if (v > best * 1.0000001) { best = v; t0 = t1 = i; } else if (v >= best * 0.9999999) t1 = i;",
+        "        }",
+        "        return (t0 + t1) / 2;",
+        "    }",
+        "",
+        "    static bool[] Threshold(float[] g, int origem, double sens)",
+        "    {",
+        "        double th = 127;",
+        "        if (origem != 1)",
+        "        {",
+        "            int[] h = new int[256];",
+        "            for (int i = 0; i < g.Length; i++) h[Math.Max(0, Math.Min(255, (int)g[i]))]++;",
+        "            th = Otsu(h);",
+        "        }",
+        "        // sensibilidade 50 = automatico; maior pega linhas mais fracas",
+        "        th = sens >= 50 ? th * (1 - (sens - 50) / 50 * 0.85) : th + (250 - th) * (50 - sens) / 50 * 0.85;",
+        "        bool[] B = new bool[g.Length];",
+        "        for (int y = 1; y < H - 1; y++) for (int x = 1; x < W - 1; x++) B[y * W + x] = g[y * W + x] > th;",
+        "        return B;",
+        "    }",
+        "",
+        "    static void RemoveSmall(bool[] B, int min)",
+        "    {",
+        "        bool[] seen = new bool[B.Length]; List<int> q = new List<int>();",
+        "        for (int i = 0; i < B.Length; i++)",
+        "        {",
+        "            if (!B[i] || seen[i]) continue;",
+        "            q.Clear(); q.Add(i); seen[i] = true;",
+        "            for (int j = 0; j < q.Count; j++) for (int k = 0; k < 8; k++)",
+        "            { int n = q[j] + DX[k] + DY[k] * W; if (B[n] && !seen[n]) { seen[n] = true; q.Add(n); } }",
+        "            if (q.Count < min) foreach (int p in q) B[p] = false;",
+        "        }",
+        "    }",
+        "",
+        "    // fecha furinhos bem menores que o traco (ruido, ou a fresta entre linhas emboladas)",
+        "    static bool FillHoles(bool[] B, double limpeza)",
+        "    {",
+        "        int[] h = new int[4096]; int n = 0;",
+        "        for (int i = W; i < B.Length - W; i++) if (B[i] && D[i] >= D[i - 1] && D[i] >= D[i + 1] && D[i] >= D[i - W] && D[i] >= D[i + W]) { h[Math.Min(4095, (int)(D[i] * 4))]++; n++; }",
+        "        if (n == 0) return false;",
+        "        int c = 0, k = 0; while ((c += h[k]) * 2 < n) k++;",
+        "        double w = k / 2.0, max = Math.Max(4, 0.08 * w * w * limpeza); bool any = false;",
+        "        bool[] seen = new bool[B.Length]; List<int> q = new List<int>();",
+        "        for (int i = 0; i < B.Length; i++)",
+        "        {",
+        "            if (B[i] || seen[i]) continue;",
+        "            q.Clear(); q.Add(i); seen[i] = true; bool edge = false;",
+        "            for (int j = 0; j < q.Count; j++)",
+        "            {",
+        "                int x = q[j] % W, y = q[j] / W; if (x == 0 || y == 0 || x == W - 1 || y == H - 1) { edge = true; }",
+        "                for (int d = 0; d < 4; d++)",
+        "                {",
+        "                    int a = x + DX[d], b = y + DY[d]; if (a < 0 || b < 0 || a >= W || b >= H) continue;",
+        "                    int p = b * W + a; if (!B[p] && !seen[p]) { seen[p] = true; q.Add(p); }",
+        "                }",
+        "            }",
+        "            if (!edge && q.Count <= max) { foreach (int p in q) B[p] = true; any = true; }",
+        "        }",
+        "        return any;",
+        "    }",
+        "",
+        "    // distancia euclidiana exata ao fundo (Felzenszwalb)",
+        "    static void Distance(bool[] B)",
+        "    {",
+        "        double INF = 1e12; double[] f = new double[W * H];",
+        "        int M = Math.Max(W, H); double[] a = new double[M], r = new double[M], z = new double[M + 1]; int[] v = new int[M];",
+        "        for (int i = 0; i < f.Length; i++) f[i] = B[i] ? INF : 0;",
+        "        for (int x = 0; x < W; x++) { for (int y = 0; y < H; y++) a[y] = f[y * W + x]; DT(a, r, v, z, H); for (int y = 0; y < H; y++) f[y * W + x] = r[y]; }",
+        "        D = new float[W * H];",
+        "        for (int y = 0; y < H; y++) { for (int x = 0; x < W; x++) a[x] = f[y * W + x]; DT(a, r, v, z, W); for (int x = 0; x < W; x++) D[y * W + x] = (float)Math.Sqrt(r[x]); }",
+        "    }",
+        "",
+        "    static void DT(double[] f, double[] d, int[] v, double[] z, int n)",
+        "    {",
+        "        int k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;",
+        "        for (int q = 1; q < n; q++)",
+        "        {",
+        "            double s = ((f[q] + (double)q * q) - (f[v[k]] + (double)v[k] * v[k])) / (2.0 * q - 2 * v[k]);",
+        "            while (s <= z[k]) { k--; s = ((f[q] + (double)q * q) - (f[v[k]] + (double)v[k] * v[k])) / (2.0 * q - 2 * v[k]); }",
+        "            k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;",
+        "        }",
+        "        k = 0;",
+        "        for (int q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (double)(q - v[k]) * (q - v[k]) + f[v[k]]; }",
+        "    }",
+        "",
+        "    // afinamento de Zhang-Suen, so sobre os pixels ainda vivos",
+        "    static void Thin(bool[] B)",
+        "    {",
+        "        K = (bool[])B.Clone();",
+        "        List<int> live = new List<int>(); for (int i = 0; i < K.Length; i++) if (K[i]) live.Add(i);",
+        "        List<int> kill = new List<int>(); bool ch = true;",
+        "        while (ch)",
+        "        {",
+        "            ch = false;",
+        "            for (int s = 0; s < 2; s++)",
+        "            {",
+        "                kill.Clear();",
+        "                foreach (int p in live)",
+        "                {",
+        "                    bool n = K[p - W], ne = K[p - W + 1], e = K[p + 1], se = K[p + W + 1], so = K[p + W], sw = K[p + W - 1], w = K[p - 1], nw = K[p - W - 1];",
+        "                    int c = (n ? 1 : 0) + (ne ? 1 : 0) + (e ? 1 : 0) + (se ? 1 : 0) + (so ? 1 : 0) + (sw ? 1 : 0) + (w ? 1 : 0) + (nw ? 1 : 0);",
+        "                    if (c < 2 || c > 6) continue;",
+        "                    int t = (!n && ne ? 1 : 0) + (!ne && e ? 1 : 0) + (!e && se ? 1 : 0) + (!se && so ? 1 : 0) + (!so && sw ? 1 : 0) + (!sw && w ? 1 : 0) + (!w && nw ? 1 : 0) + (!nw && n ? 1 : 0);",
+        "                    if (t != 1) continue;",
+        "                    if (s == 0 ? (n && e && so) || (e && so && w) : (n && e && w) || (n && so && w)) continue;",
+        "                    kill.Add(p);",
+        "                }",
+        "                if (kill.Count > 0)",
+        "                {",
+        "                    ch = true; foreach (int p in kill) K[p] = false;",
+        "                    live.RemoveAll(delegate(int p) { return !K[p]; });",
+        "                }",
+        "            }",
+        "        }",
+        "    }",
+        "",
+        "    static List<int> Nb(int p)",
+        "    {",
+        "        List<int> r = new List<int>(8);",
+        "        for (int k = 0; k < 8; k++)",
+        "        {",
+        "            int q = p + DX[k] + DY[k] * W; if (!K[q]) continue;",
+        "            if (k > 3 && (K[p + DX[k]] || K[p + DY[k] * W])) continue;",
+        "            r.Add(q);",
+        "        }",
+        "        return r;",
+        "    }",
+        "",
+        "    static int Find(int[] u, int i) { while (u[i] != i) { u[i] = u[u[i]]; i = u[i]; } return i; }",
+        "    static double Dist(int a, int b) { double x = a % W - b % W, y = a / W - b / W; return Math.Sqrt(x * x + y * y); }",
+        "",
+        "    static List<int> Walk(int s, int q, Dictionary<int, int> J)",
+        "    {",
+        "        List<int> path = new List<int>(); path.Add(s); path.Add(q);",
+        "        while (true)",
+        "        {",
+        "            int c = path[path.Count - 1], prev = path[path.Count - 2], nx = -1;",
+        "            if (J.ContainsKey(c) || c == s) break;",
+        "            foreach (int r in Nb(c)) if (r != prev) { nx = r; break; }",
+        "            if (nx < 0) break;",
+        "            path.Add(nx);",
+        "        }",
+        "        return path;",
+        "    }",
+        "",
+        "    static List<Stroke> Trace(double suav, double limpeza)",
+        "    {",
+        "        // 1. pixels de cruzamento, fundidos quando estao dentro da mesma \"bolha\" do traco",
+        "        List<int> px = new List<int>(), jl = new List<int>(); Dictionary<int, int> J = new Dictionary<int, int>();",
+        "        for (int i = 0; i < K.Length; i++) if (K[i]) { px.Add(i); if (Nb(i).Count > 2) { J[i] = jl.Count; jl.Add(i); } }",
+        "        int[] u = new int[jl.Count]; for (int i = 0; i < u.Length; i++) u[i] = i;",
+        "        for (int i = 0; i < u.Length; i++) for (int j = i - 1; j >= 0; j--)",
+        "        {",
+        "            double lim = 1.25 * Math.Max(D[jl[i]], D[jl[j]]);",
+        "            if (Math.Abs(jl[i] / W - jl[j] / W) > 1.25 * 4096) break;",
+        "            if (Dist(jl[i], jl[j]) <= Math.Max(1.5, lim)) u[Find(u, i)] = Find(u, j);",
+        "        }",
+        "        // 2. trechos entre cruzamentos",
+        "        List<Edge> E = new List<Edge>(); HashSet<long> seen = new HashSet<long>(); HashSet<int> used = new HashSet<int>(); long N = K.Length;",
+        "        foreach (int s in px)",
+        "        {",
+        "            List<int> nb = Nb(s); if (nb.Count != 1 && !J.ContainsKey(s)) continue;",
+        "            foreach (int q in nb)",
+        "            {",
+        "                if (seen.Contains(s * N + q)) continue;",
+        "                List<int> p = Walk(s, q, J); seen.Add(s * N + q); seen.Add(p[p.Count - 1] * N + p[p.Count - 2]);",
+        "                Edge e = new Edge(); e.P = p; int k;",
+        "                if (J.TryGetValue(p[0], out k)) e.A = Find(u, k);",
+        "                if (J.TryGetValue(p[p.Count - 1], out k)) e.B = Find(u, k);",
+        "                E.Add(e); foreach (int z in p) used.Add(z);",
+        "            }",
+        "        }",
+        "        foreach (int s in px)",
+        "        {",
+        "            if (used.Contains(s)) continue;",
+        "            used.Add(s); List<int> nb = Nb(s); if (nb.Count == 0) { E.Add(Single(s)); continue; }",
+        "            Edge e = new Edge(); e.P = Walk(s, nb[0], J); foreach (int z in e.P) used.Add(z); E.Add(e);",
+        "        }",
+        "        // 3. limpa pedacos internos ao cruzamento e pontas soltas (a mais curta primeiro)",
+        "        Dictionary<int, int> deg = new Dictionary<int, int>();",
+        "        foreach (Edge e in E)",
+        "        {",
+        "            if (e.A >= 0 && e.A == e.B && e.P.Count < 4 * D[e.P[0]]) { e.Dead = true; continue; }",
+        "            if (e.A >= 0) Inc(deg, e.A, 1); if (e.B >= 0) Inc(deg, e.B, 1);",
+        "        }",
+        "        List<Edge> so = new List<Edge>(E); so.Sort(delegate(Edge a, Edge b) { return a.P.Count.CompareTo(b.P.Count); });",
+        "        foreach (Edge e in so)",
+        "        {",
+        "            if (e.Dead || (e.A < 0) == (e.B < 0)) continue;",
+        "            int nd = e.A >= 0 ? e.A : e.B, j = e.A >= 0 ? e.P[0] : e.P[e.P.Count - 1];",
+        "            double dn = Math.Max(1.5, D[j]); int c5 = e.P[e.P.Count / 2], c8 = e.P[(e.A >= 0 ? 8 : 2) * (e.P.Count - 1) / 10];",
+        "            // bico de quina: afina ate sumir, ao contrario de um traco de verdade",
+        "            bool bico = D[c5] < 0.75 * dn && D[c8] < 0.65 * D[c5] && e.P.Count < 6 * limpeza * dn;",
+        "            if (deg[nd] >= 3 && (bico || e.P.Count < 1 + 1.6 * limpeza * dn)) { e.Dead = true; Inc(deg, nd, -1); }",
+        "        }",
+        "        E.RemoveAll(delegate(Edge e) { return e.Dead; });",
+        "        // 4. direcao de cada ponta, medida fora da bolha",
+        "        List<End[]> ends = new List<End[]>(); Dictionary<int, List<End>> at = new Dictionary<int, List<End>>();",
+        "        for (int i = 0; i < E.Count; i++)",
+        "        {",
+        "            ends.Add(new End[2]);",
+        "            for (int side = 0; side < 2; side++)",
+        "            {",
+        "                int nd = side == 0 ? E[i].A : E[i].B; if (nd < 0) continue;",
+        "                List<int> p = E[i].P; int n = p.Count; double r = Math.Max(D[side == 0 ? p[0] : p[n - 1]], 2);",
+        "                int k0 = Math.Min((int)(1.5 * r), n / 3), k1 = Math.Min(k0 + (int)(3 * r) + 4, n - 1);",
+        "                int a = side == 0 ? p[k0] : p[n - 1 - k0], b = side == 0 ? p[k1] : p[n - 1 - k1];",
+        "                End e = new End(); e.E = i; e.Side = side; e.Cut = k0; e.Node = nd; e.Px = a % W; e.Py = a / W;",
+        "                double dx = b % W - a % W, dy = b / W - a / W, l = Math.Sqrt(dx * dx + dy * dy) + 1e-9; e.Dx = dx / l; e.Dy = dy / l;",
+        "                ends[i][side] = e; List<End> li; if (!at.TryGetValue(nd, out li)) at[nd] = li = new List<End>(); li.Add(e);",
+        "            }",
+        "        }",
+        "        Dictionary<End, End> link = new Dictionary<End, End>(); bool[] shared = new bool[E.Count];",
+        "        // 5. cruzamento raso: duas linhas que dividem um trecho comum entre dois encontros de 3 pontas",
+        "        for (int i = 0; i < E.Count; i++)",
+        "        {",
+        "            if (E[i].A < 0 || E[i].B < 0 || E[i].A == E[i].B) continue;",
+        "            List<End> l = at[E[i].A], m = at[E[i].B]; if (l.Count != 3 || m.Count != 3) continue;",
+        "            List<End> x = l.FindAll(delegate(End e) { return e.E != i; }), y = m.FindAll(delegate(End e) { return e.E != i; });",
+        "            if (x.Count != 2 || y.Count != 2) continue;",
+        "            double r = Math.Max(2, D[E[i].P[E[i].P.Count / 2]]); if (E[i].P.Count > 14 * r) continue;",
+        "            if (link.ContainsKey(x[0]) || link.ContainsKey(x[1]) || link.ContainsKey(y[0]) || link.ContainsKey(y[1])) continue;",
+        "            double s1 = Math.Min(Line(x[0], y[0]), Line(x[1], y[1])), s2 = Math.Min(Line(x[0], y[1]), Line(x[1], y[0]));",
+        "            if (Math.Max(s1, s2) < 0.93) continue;",
+        "            shared[i] = true; int o = s1 >= s2 ? 0 : 1;",
+        "            link[x[0]] = y[o]; link[y[o]] = x[0]; link[x[1]] = y[1 - o]; link[y[1 - o]] = x[1];",
+        "        }",
+        "        // 6. nos outros, junta as pontas que seguem mais retas",
+        "        foreach (List<End> l in at.Values)",
+        "        {",
+        "            List<End> f = l.FindAll(delegate(End e) { return !link.ContainsKey(e) && !shared[e.E]; });",
+        "            while (f.Count > 1)",
+        "            {",
+        "                double best = 9; int bi = 0, bj = 0;",
+        "                for (int i = 0; i < f.Count; i++) for (int j = 0; j < i; j++) { double d = f[i].Dx * f[j].Dx + f[i].Dy * f[j].Dy; if (d < best) { best = d; bi = i; bj = j; } }",
+        "                if (best > -0.75 && l.Count != 2) break;",
+        "                link[f[bi]] = f[bj]; link[f[bj]] = f[bi]; f.RemoveAt(bi); f.RemoveAt(bj);",
+        "            }",
+        "        }",
+        "        // 7. percorre as cadeias",
+        "        List<Stroke> res = new List<Stroke>(); bool[] done = new bool[E.Count];",
+        "        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < E.Count; i++) for (int side = 0; side < 2; side++)",
+        "        {",
+        "            if (done[i] || shared[i]) continue;",
+        "            if (pass == 0 && ends[i][side] != null && link.ContainsKey(ends[i][side])) continue;",
+        "            List<V> pts = new List<V>(); List<double> ws = new List<double>(); int e = i, sd = side; bool closed = false;",
+        "            while (true)",
+        "            {",
+        "                if (done[e]) { closed = true; break; }",
+        "                done[e] = true; List<int> p = E[e].P; End a = ends[e][sd], b = ends[e][1 - sd];",
+        "                int c0 = a != null && link.ContainsKey(a) ? a.Cut : 0, c1 = b != null && link.ContainsKey(b) ? b.Cut : 0;",
+        "                for (int k = c0; k < p.Count - c1; k++) { int q = sd == 0 ? p[k] : p[p.Count - 1 - k]; pts.Add(new V(q % W + 0.5, q / W + 0.5)); ws.Add(D[q]); }",
+        "                End nx; if (b == null || !link.TryGetValue(b, out nx)) { if (E[e].A < 0 && E[e].B < 0 && p[0] == p[p.Count - 1]) closed = true; break; }",
+        "                e = nx.E; sd = nx.Side;",
+        "            }",
+        "            Stroke st = Fit(pts, ws, closed, suav);",
+        "            // mancha compacta e isolada (pingo do i): vira um traco minimo, que a ponta redonda preenche",
+        "            if (E[i].A < 0 && E[i].B < 0 && (st == null || st.Len < 0.6 * st.Width)) st = Dot(pts, ws);",
+        "            if (st != null) res.Add(st);",
+        "        }",
+        "        return res;",
+        "    }",
+        "",
+        "    static Edge Single(int s) { Edge e = new Edge(); e.P = new List<int>(); e.P.Add(s); return e; }",
+        "",
+        "    static Stroke Dot(List<V> p, List<double> ws)",
+        "    {",
+        "        double x = 0, y = 0, w = 0; foreach (V v in p) { x += v.X; y += v.Y; } foreach (double d in ws) w = Math.Max(w, d);",
+        "        x /= p.Count; y /= p.Count; V a = new V(x - 0.5, y), b = new V(x + 0.5, y);",
+        "        Stroke s = new Stroke(); s.Width = Math.Max(1, 2 * w - 0.5); s.Len = 1; s.Bez.Add(new V[] { a, a, b, b }); return s;",
+        "    }",
+        "",
+        "    static void Inc(Dictionary<int, int> d, int k, int v) { int o; d.TryGetValue(k, out o); d[k] = o + v; }",
+        "",
+        "    static double Line(End a, End b)",
+        "    {",
+        "        double x = b.Px - a.Px, y = b.Py - a.Py, l = Math.Sqrt(x * x + y * y) + 1e-9; x /= l; y /= l;",
+        "        return Math.Min(-(a.Dx * x + a.Dy * y), b.Dx * x + b.Dy * y);",
+        "    }",
+        "",
+        "    static Stroke Fit(List<V> p, List<double> ws, bool closed, double suav)",
+        "    {",
+        "        if (p.Count < 2) return null;",
+        "        ws.Sort(); double r = ws[ws.Count / 2];",
+        "        if (closed) p.Add(p[0]);",
+        "        List<V> q = Resample(p); int n = q.Count; if (n < 4) return null;",
+        "        double len = n - 1; if (closed && len < 12) closed = false;",
+        "        // quinas: mudanca brusca de direcao",
+        "        int k = (int)Math.Max(5, Math.Min(1.3 * r + 3, n / 4.0)); double[] an = new double[n];",
+        "        List<V> sm = Smooth(q, 1.5, closed, 0, n - 1);",
+        "        for (int i = 0; i < n; i++)",
+        "        {",
+        "            int a = i - k, b = i + k;",
+        "            if (closed) { a = (a + n - 1) % (n - 1); b = b % (n - 1); } else if (a < 0 || b >= n) continue;",
+        "            double x1 = sm[i].X - sm[a].X, y1 = sm[i].Y - sm[a].Y, x2 = sm[b].X - sm[i].X, y2 = sm[b].Y - sm[i].Y;",
+        "            an[i] = Math.Abs(Math.Atan2(x1 * y2 - y1 * x2, x1 * x2 + y1 * y2));",
+        "        }",
+        "        List<int> co = new List<int>();",
+        "        for (int i = 0; i < n - (closed ? 1 : 0); i++)",
+        "        {",
+        "            if (an[i] < 0.95) continue; bool mx = true;",
+        "            for (int j = -k; j <= k && mx; j++)",
+        "            {",
+        "                int t = i + j; if (closed) t = (t + n - 1) % (n - 1); else if (t < 0 || t >= n) continue;",
+        "                if (an[t] > an[i] || (an[t] == an[i] && t < i)) mx = false;",
+        "            }",
+        "            if (mx) co.Add(i);",
+        "        }",
+        "        if (closed && co.Count > 0)",
+        "        {   // comeca o laco em uma quina",
+        "            List<V> z = new List<V>(); int c = co[0]; for (int i = 0; i < n; i++) z.Add(q[(c + i) % (n - 1)]);",
+        "            q = z; for (int i = 0; i < co.Count; i++) co[i] -= c; co.RemoveAt(0);",
+        "        }",
+        "        Stroke s = new Stroke(); s.Closed = closed; s.Width = Math.Max(1, 2 * r - 0.5); s.Len = len;",
+        "        double sg = 1 + suav * 0.09, tol = 0.6 + suav * 0.028;",
+        "        bool startCorner = closed && an.Length > 0 && !IsSmoothLoop(an);",
+        "        if (closed && !startCorner)",
+        "        {",
+        "            List<V> z = Smooth(q, sg, true, 0, n - 1); V t = Unit(z[1].X - z[n - 2].X, z[1].Y - z[n - 2].Y);",
+        "            FitCubic(z, 0, n - 1, t, new V(-t.X, -t.Y), tol, s.Bez, 0);",
+        "        }",
+        "        else",
+        "        {",
+        "            co.Insert(0, 0); co.Add(n - 1);",
+        "            for (int i = 0; i + 1 < co.Count; i++)",
+        "            {",
+        "                int a = co[i], b = co[i + 1]; if (b - a < 2) continue;",
+        "                List<V> z = Smooth(q, Math.Min(sg, (b - a) / 6.0 + 0.5), false, a, b); int m = z.Count, h = Math.Max(1, Math.Min(4, (m - 1) / 3));",
+        "                FitCubic(z, 0, m - 1, Unit(z[h].X - z[0].X, z[h].Y - z[0].Y), Unit(z[m - 1 - h].X - z[m - 1].X, z[m - 1 - h].Y - z[m - 1].Y), tol, s.Bez, 0);",
+        "            }",
+        "        }",
+        "        return s.Bez.Count > 0 ? s : null;",
+        "    }",
+        "",
+        "    static bool IsSmoothLoop(double[] an) { foreach (double a in an) if (a >= 0.95) return false; return true; }",
+        "    static V Unit(double x, double y) { double l = Math.Sqrt(x * x + y * y); return l < 1e-9 ? new V(1, 0) : new V(x / l, y / l); }",
+        "",
+        "    static List<V> Resample(List<V> p)",
+        "    {",
+        "        List<V> o = new List<V>(); double L = 0; double[] s = new double[p.Count];",
+        "        for (int i = 1; i < p.Count; i++) { double x = p[i].X - p[i - 1].X, y = p[i].Y - p[i - 1].Y; L += Math.Sqrt(x * x + y * y); s[i] = L; }",
+        "        int n = (int)Math.Max(1, Math.Round(L)), j = 0;",
+        "        for (int i = 0; i <= n; i++)",
+        "        {",
+        "            double t = L * i / n; while (j < p.Count - 2 && s[j + 1] < t) j++;",
+        "            double d = s[j + 1] - s[j], f = d > 1e-9 ? Math.Min(1, (t - s[j]) / d) : 0;",
+        "            o.Add(new V(p[j].X + (p[j + 1].X - p[j].X) * f, p[j].Y + (p[j + 1].Y - p[j].Y) * f));",
+        "        }",
+        "        return o;",
+        "    }",
+        "",
+        "    // gaussiana; aberto usa reflexao em torno da ponta, para nao encolher o traco",
+        "    static List<V> Smooth(List<V> p, double sg, bool loop, int a, int b)",
+        "    {",
+        "        List<V> o = new List<V>(); int r = (int)Math.Ceiling(sg * 3), n = b - a;",
+        "        for (int i = 0; i <= n; i++)",
+        "        {",
+        "            double x = 0, y = 0, w = 0;",
+        "            for (int j = -r; j <= r; j++)",
+        "            {",
+        "                double g = Math.Exp(-j * j / (2 * sg * sg)); int t = i + j; V v;",
+        "                if (loop) v = p[a + ((t % n) + n) % n];",
+        "                else if (t < 0) { V m = p[a + Math.Min(n, -t)]; v = new V(2 * p[a].X - m.X, 2 * p[a].Y - m.Y); }",
+        "                else if (t > n) { V m = p[b - Math.Min(n, t - n)]; v = new V(2 * p[b].X - m.X, 2 * p[b].Y - m.Y); }",
+        "                else v = p[a + t];",
+        "                x += g * v.X; y += g * v.Y; w += g;",
+        "            }",
+        "            o.Add(new V(x / w, y / w));",
+        "        }",
+        "        return o;",
+        "    }",
+        "",
+        "    // ajuste de bezier por minimos quadrados (metodo publicado por Schneider, 1990)",
+        "    static void FitCubic(List<V> d, int a, int b, V t1, V t2, double tol, List<V[]> o, int depth)",
+        "    {",
+        "        int n = b - a + 1; double L = Math.Sqrt(Sq(d[a], d[b]));",
+        "        if (n <= 3) { double h = L / 3; o.Add(new V[] { d[a], new V(d[a].X + t1.X * h, d[a].Y + t1.Y * h), new V(d[b].X + t2.X * h, d[b].Y + t2.Y * h), d[b] }); return; }",
+        "        double[] u = new double[n]; for (int i = 1; i < n; i++) u[i] = u[i - 1] + Math.Sqrt(Sq(d[a + i], d[a + i - 1])); for (int i = 1; i < n; i++) u[i] /= u[n - 1];",
+        "        V[] z = null; int sp = 0; double er = 0;",
+        "        for (int it = 0; it < 6; it++)",
+        "        {",
+        "            z = Gen(d, a, b, u, t1, t2); er = 0; sp = (a + b) / 2;",
+        "            for (int i = 1; i < n - 1; i++) { double e = Sq(At(z, u[i]), d[a + i]); if (e > er) { er = e; sp = a + i; } }",
+        "            if (er <= tol * tol) { o.Add(z); return; }",
+        "            if (er > tol * tol * 40) break;",
+        "            for (int i = 1; i < n - 1; i++)",
+        "            {",
+        "                double t = u[i], m = 1 - t; V q = At(z, t);",
+        "                double x1 = 3 * (m * m * (z[1].X - z[0].X) + 2 * m * t * (z[2].X - z[1].X) + t * t * (z[3].X - z[2].X)), y1 = 3 * (m * m * (z[1].Y - z[0].Y) + 2 * m * t * (z[2].Y - z[1].Y) + t * t * (z[3].Y - z[2].Y));",
+        "                double x2 = 6 * (m * (z[2].X - 2 * z[1].X + z[0].X) + t * (z[3].X - 2 * z[2].X + z[1].X)), y2 = 6 * (m * (z[2].Y - 2 * z[1].Y + z[0].Y) + t * (z[3].Y - 2 * z[2].Y + z[1].Y));",
+        "                double ex = q.X - d[a + i].X, ey = q.Y - d[a + i].Y, den = x1 * x1 + y1 * y1 + ex * x2 + ey * y2;",
+        "                if (Math.Abs(den) > 1e-9) u[i] = Math.Max(0, Math.Min(1, t - (ex * x1 + ey * y1) / den));",
+        "            }",
+        "        }",
+        "        sp = Math.Max(a + 1, Math.Min(b - 1, sp)); int w = Math.Min(3, Math.Min(sp - a, b - sp));",
+        "        V c = Unit(d[sp - w].X - d[sp + w].X, d[sp - w].Y - d[sp + w].Y);",
+        "        FitCubic(d, a, sp, t1, c, tol, o, depth + 1); FitCubic(d, sp, b, new V(-c.X, -c.Y), t2, tol, o, depth + 1);",
+        "    }",
+        "",
+        "    static double Sq(V a, V b) { return (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y); }",
+        "    static V At(V[] z, double t)",
+        "    {",
+        "        double m = 1 - t, a = m * m * m, b = 3 * m * m * t, c = 3 * m * t * t, d = t * t * t;",
+        "        return new V(a * z[0].X + b * z[1].X + c * z[2].X + d * z[3].X, a * z[0].Y + b * z[1].Y + c * z[2].Y + d * z[3].Y);",
+        "    }",
+        "",
+        "    static V[] Gen(List<V> d, int a, int b, double[] u, V t1, V t2)",
+        "    {",
+        "        double c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0; V p = d[a], q = d[b];",
+        "        for (int i = 0; i < u.Length; i++)",
+        "        {",
+        "            double t = u[i], m = 1 - t, b0 = m * m * m, b1 = 3 * m * m * t, b2 = 3 * m * t * t, b3 = t * t * t;",
+        "            double ax = t1.X * b1, ay = t1.Y * b1, bx = t2.X * b2, by = t2.Y * b2;",
+        "            c00 += ax * ax + ay * ay; c01 += ax * bx + ay * by; c11 += bx * bx + by * by;",
+        "            double ex = d[a + i].X - (p.X * (b0 + b1) + q.X * (b2 + b3)), ey = d[a + i].Y - (p.Y * (b0 + b1) + q.Y * (b2 + b3));",
+        "            x0 += ax * ex + ay * ey; x1 += bx * ex + by * ey;",
+        "        }",
+        "        double det = c00 * c11 - c01 * c01, L = Math.Sqrt(Sq(p, q)), l1 = 0, l2 = 0;",
+        "        if (Math.Abs(det) > 1e-9) { l1 = (x0 * c11 - x1 * c01) / det; l2 = (c00 * x1 - c01 * x0) / det; }",
+        "        double max = 3 * u.Length; ",
+        "        if (l1 < 1e-3 * L || l2 < 1e-3 * L || l1 > max || l2 > max) l1 = l2 = Math.Max(L / 3, 0.1);",
+        "        return new V[] { p, new V(p.X + t1.X * l1, p.Y + t1.Y * l1), new V(q.X + t2.X * l2, q.Y + t2.Y * l2), q };",
+        "    }",
+        "}"
+    ];
+    // </LINHA_CS>
+
+    // <RASTREIO_PS> gerado por tools/build_deteccao.py
+    var RASTREIO_PS = [
+        "param([string]$id)",
+        "$ErrorActionPreference = 'Stop'",
+        "$b = Join-Path $PSScriptRoot $id",
+        "try {",
+        "    $p = [IO.File]::ReadAllLines(\"$b.par\") | Where-Object { $_ -ne '' } | ForEach-Object { [double]::Parse($_, [Globalization.CultureInfo]::InvariantCulture) }",
+        "    Add-Type -Path (Join-Path $PSScriptRoot 'Rastreio.cs') -ReferencedAssemblies 'System.Core', 'System.Drawing'",
+        "    [MesmoRastreio]::Run($PSScriptRoot, $id, [double[]]$p, \"$b.txt\")",
+        "} catch {",
+        "    [IO.File]::WriteAllText(\"$b.txt\", 'ERRO ' + $_.Exception.Message + \"`nFIM\")",
+        "}"
+    ];
+    // </RASTREIO_PS>
+
+    // <RASTREIO_CS> gerado por tools/build_deteccao.py
+    var RASTREIO_CS = [
+        "using System;",
+        "using System.Collections.Generic;",
+        "using System.Drawing;",
+        "using System.Drawing.Drawing2D;",
+        "using System.Drawing.Imaging;",
+        "using System.Globalization;",
+        "using System.IO;",
+        "using System.Runtime.InteropServices;",
+        "using System.Text;",
+        "",
+        "// Mesmo Rastreio: acha regioes por cor ou movimento e segue cada uma ao longo dos quadros.",
+        "public static class MesmoRastreio",
+        "{",
+        "    class Box { public double X, Y, W, H, A; }",
+        "    class Track { public int Id, Slot = -1, Last; public double Vx, Vy; public SortedDictionary<int, Box> Pts = new SortedDictionary<int, Box>(); public Box[] Full; public int F0, F1; }",
+        "    class Edge { public int A, B; }",
+        "",
+        "    static CultureInfo Inv = CultureInfo.InvariantCulture;",
+        "",
+        "    // Quadro reduzido em BGR, com a transparencia composta sobre preto",
+        "    static byte[] Load(string path, int maxW, ref int w, ref int h)",
+        "    {",
+        "        using (Bitmap src = new Bitmap(path))",
+        "        {",
+        "            if (w == 0)",
+        "            {",
+        "                double s = Math.Min(1.0, (double)maxW / Math.Max(src.Width, src.Height));",
+        "                w = Math.Max(8, (int)Math.Round(src.Width * s)); h = Math.Max(8, (int)Math.Round(src.Height * s));",
+        "            }",
+        "            using (Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))",
+        "            {",
+        "                using (Graphics g = Graphics.FromImage(bmp))",
+        "                {",
+        "                    g.Clear(Color.Black); g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.PixelOffsetMode = PixelOffsetMode.Half;",
+        "                    g.DrawImage(src, new Rectangle(0, 0, w, h), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel);",
+        "                }",
+        "                BitmapData d = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);",
+        "                byte[] raw = new byte[d.Stride * h]; Marshal.Copy(d.Scan0, raw, 0, raw.Length); bmp.UnlockBits(d);",
+        "                byte[] o = new byte[w * h * 3];",
+        "                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = y * d.Stride + x * 4, j = (y * w + x) * 3; o[j] = raw[i]; o[j + 1] = raw[i + 1]; o[j + 2] = raw[i + 2]; }",
+        "                return o;",
+        "            }",
+        "        }",
+        "    }",
+        "",
+        "    static byte[] Background(List<byte[]> fr)",
+        "    {",
+        "        int n = Math.Min(31, fr.Count), len = fr[0].Length; byte[] bg = new byte[len], v = new byte[n]; byte[][] s = new byte[n][];",
+        "        for (int k = 0; k < n; k++) s[k] = fr[n == 1 ? 0 : (int)((long)k * (fr.Count - 1) / (n - 1))];",
+        "        for (int i = 0; i < len; i++) { for (int k = 0; k < n; k++) v[k] = s[k][i]; Array.Sort(v); bg[i] = v[n / 2]; }",
+        "        return bg;",
+        "    }",
+        "",
+        "    static bool[] Clean(bool[] m, int w, int h)",
+        "    {",
+        "        bool[] o = new bool[m.Length];",
+        "        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)",
+        "        {",
+        "            int c = 0;",
+        "            for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int u = x + a, t = y + b; if (u >= 0 && t >= 0 && u < w && t < h && m[t * w + u]) c++; }",
+        "            o[y * w + x] = c >= 5;",
+        "        }",
+        "        return o;",
+        "    }",
+        "",
+        "    static bool[] Dilate(bool[] m, int w, int h, int r)",
+        "    {",
+        "        bool[] a = new bool[m.Length], b = new bool[m.Length];",
+        "        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (m[y * w + x]) for (int u = Math.Max(0, x - r); u <= Math.Min(w - 1, x + r); u++) a[y * w + u] = true;",
+        "        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (a[y * w + x]) for (int t = Math.Max(0, y - r); t <= Math.Min(h - 1, y + r); t++) b[t * w + x] = true;",
+        "        return b;",
+        "    }",
+        "",
+        "    static List<Box> Regions(bool[] m, int w, int h, int r, double minArea, double sx, double sy)",
+        "    {",
+        "        bool[] g = Dilate(m, w, h, r); List<Box> o = new List<Box>(); int[] st = new int[w * h];",
+        "        for (int i = 0; i < g.Length; i++)",
+        "        {",
+        "            if (!g[i]) continue;",
+        "            int n = 0, x0 = w, y0 = h, x1 = -1, y1 = -1, area = 0; st[n++] = i; g[i] = false;",
+        "            while (n > 0)",
+        "            {",
+        "                int p = st[--n], x = p % w, y = p / w;",
+        "                if (m[p]) { area++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }",
+        "                for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++)",
+        "                {",
+        "                    int u = x + a, t = y + b; if (u < 0 || t < 0 || u >= w || t >= h) continue;",
+        "                    int q = t * w + u; if (g[q]) { g[q] = false; st[n++] = q; }",
+        "                }",
+        "            }",
+        "            if (area == 0) continue;",
+        "            Box k = new Box(); k.W = (x1 - x0 + 1) * sx; k.H = (y1 - y0 + 1) * sy; k.X = x0 * sx + k.W / 2; k.Y = y0 * sy + k.H / 2; k.A = area * sx * sy;",
+        "            if (k.W * k.H >= minArea) o.Add(k);",
+        "        }",
+        "        o.Sort(delegate(Box a, Box b) { return b.A.CompareTo(a.A); });",
+        "        if (o.Count > 80) o.RemoveRange(80, o.Count - 80);",
+        "        return o;",
+        "    }",
+        "",
+        "    static List<Track> Follow(List<List<Box>> det, double W, int hold)",
+        "    {",
+        "        List<Track> all = new List<Track>(), live = new List<Track>();",
+        "        for (int f = 0; f < det.Count; f++)",
+        "        {",
+        "            List<double[]> c = new List<double[]>();",
+        "            for (int i = 0; i < live.Count; i++)",
+        "            {",
+        "                Track t = live[i]; Box p = t.Pts[t.Last]; int dt = f - t.Last; double px = p.X + t.Vx * dt, py = p.Y + t.Vy * dt;",
+        "                for (int j = 0; j < det[f].Count; j++)",
+        "                {",
+        "                    Box b = det[f][j]; double e = Math.Sqrt((b.X - px) * (b.X - px) + (b.Y - py) * (b.Y - py));",
+        "                    double lim = Math.Max(W * 0.06, 0.6 * Math.Max(p.W, p.H));",
+        "                    if (e > lim) continue;",
+        "                    double size = Math.Abs(Math.Log((b.W * b.H + 1) / (p.W * p.H + 1)));",
+        "                    c.Add(new double[] { e / lim + 0.25 * size, i, j });",
+        "                }",
+        "            }",
+        "            c.Sort(delegate(double[] a, double[] b) { return a[0].CompareTo(b[0]); });",
+        "            HashSet<int> ut = new HashSet<int>(), ud = new HashSet<int>();",
+        "            foreach (double[] k in c)",
+        "            {",
+        "                int i = (int)k[1], j = (int)k[2]; if (ut.Contains(i) || ud.Contains(j)) continue; ut.Add(i); ud.Add(j);",
+        "                Track t = live[i]; Box p = t.Pts[t.Last], b = det[f][j]; int dt = f - t.Last;",
+        "                t.Vx = 0.6 * t.Vx + 0.4 * (b.X - p.X) / dt; t.Vy = 0.6 * t.Vy + 0.4 * (b.Y - p.Y) / dt; t.Pts[f] = b; t.Last = f;",
+        "            }",
+        "            for (int j = 0; j < det[f].Count; j++) if (!ud.Contains(j)) { Track t = new Track(); t.Pts[f] = det[f][j]; t.Last = f; live.Add(t); all.Add(t); }",
+        "            live.RemoveAll(delegate(Track t) { return f - t.Last > hold; });",
+        "        }",
+        "        return all;",
+        "    }",
+        "",
+        "    static double Get(Box b, int k) { return k == 0 ? b.X : k == 1 ? b.Y : k == 2 ? b.W : k == 3 ? b.H : b.A; }",
+        "    static Box Make(double[] v) { Box b = new Box(); b.X = v[0]; b.Y = v[1]; b.W = Math.Max(1, v[2]); b.H = Math.Max(1, v[3]); b.A = Math.Max(0, v[4]); return b; }",
+        "",
+        "    static Box Mix(Box a, Box b, double t)",
+        "    {",
+        "        double[] v = new double[5]; for (int k = 0; k < 5; k++) v[k] = Get(a, k) + (Get(b, k) - Get(a, k)) * t; return Make(v);",
+        "    }",
+        "",
+        "    // Preenche falhas, suaviza com regressao linear local (sem atraso) e volta para todos os quadros da comp",
+        "    static void Finish(Track t, int step, double sigma, int total)",
+        "    {",
+        "        List<int> ks = new List<int>(t.Pts.Keys); int a = ks[0], n = ks[ks.Count - 1] - a + 1; Box[] s = new Box[n];",
+        "        for (int i = 0; i + 1 < ks.Count; i++) for (int f = ks[i]; f < ks[i + 1]; f++) s[f - a] = Mix(t.Pts[ks[i]], t.Pts[ks[i + 1]], (double)(f - ks[i]) / (ks[i + 1] - ks[i]));",
+        "        s[n - 1] = t.Pts[ks[ks.Count - 1]];",
+        "        if (sigma > 0.05 && n > 2)",
+        "        {",
+        "            Box[] o = new Box[n]; int R = (int)Math.Ceiling(sigma * 3);",
+        "            for (int i = 0; i < n; i++)",
+        "            {",
+        "                double[] v = new double[5];",
+        "                for (int k = 0; k < 5; k++)",
+        "                {",
+        "                    double w0 = 0, w1 = 0, w2 = 0, y0 = 0, y1 = 0;",
+        "                    for (int j = Math.Max(0, i - R); j <= Math.Min(n - 1, i + R); j++) { double d = j - i, w = Math.Exp(-d * d / (2 * sigma * sigma)), y = Get(s[j], k); w0 += w; w1 += w * d; w2 += w * d * d; y0 += w * y; y1 += w * d * y; }",
+        "                    double det = w0 * w2 - w1 * w1; v[k] = Math.Abs(det) < 1e-9 ? y0 / w0 : (y0 * w2 - y1 * w1) / det;",
+        "                }",
+        "                o[i] = Make(v);",
+        "            }",
+        "            s = o;",
+        "        }",
+        "        t.F0 = a * step; t.F1 = Math.Min(total - 1, (a + n - 1) * step + step - 1); t.Full = new Box[t.F1 - t.F0 + 1];",
+        "        for (int f = 0; f < t.Full.Length; f++) { int i = f / step; t.Full[f] = i + 1 < n ? Mix(s[i], s[i + 1], (double)(f % step) / step) : s[n - 1]; }",
+        "    }",
+        "",
+        "    static string N(double v) { return v.ToString(\"0.##\", Inv); }",
+        "",
+        "    // p: 0 quadros salvos, 1 passo, 2 quadros da comp, 3 modo (0 cor, 1 movimento), 4-6 RGB, 7 sensibilidade, 8 lado minimo px,",
+        "    // 9 juntar, 10 maximo, 11 suavizacao, 12 vida minima (quadros), 13-14 comp, 15 lado maior da analise",
+        "    public static void Run(string dir, string pre, double[] p, string outp)",
+        "    {",
+        "        int cnt = (int)p[0], step = (int)p[1], total = (int)p[2]; bool move = p[3] == 1; double sens = p[7], W = p[13], H = p[14]; int max = (int)p[10];",
+        "        int w = 0, h = 0; List<List<Box>> det = new List<List<Box>>(); List<byte[]> fr = new List<byte[]>(); byte[] bg = null;",
+        "        for (int i = 0; i < cnt; i++) fr.Add(Load(Path.Combine(dir, pre + i.ToString(\"00000\") + \".png\"), (int)p[15], ref w, ref h));",
+        "        if (move) bg = Background(fr);",
+        "        double thr = move ? Math.Max(6, 70 - 0.8 * sens) : 12 + 1.6 * sens; int r = Math.Max(1, (int)Math.Round(p[9] / 100 * w * 0.05));",
+        "        foreach (byte[] f in fr)",
+        "        {",
+        "            bool[] m = new bool[w * h];",
+        "            for (int i = 0; i < m.Length; i++)",
+        "            {",
+        "                int j = i * 3;",
+        "                if (move) m[i] = Math.Max(Math.Abs(f[j] - bg[j]), Math.Max(Math.Abs(f[j + 1] - bg[j + 1]), Math.Abs(f[j + 2] - bg[j + 2]))) > thr;",
+        "                else { double b = f[j] - p[6], g = f[j + 1] - p[5], q = f[j + 2] - p[4]; m[i] = b * b + g * g + q * q <= thr * thr; }",
+        "            }",
+        "            det.Add(Regions(Clean(m, w, h), w, h, r, p[8] * p[8], W / w, H / h));",
+        "        }",
+        "        List<Track> tr = Follow(det, W, Math.Max(1, (int)Math.Round(6.0 / step)));",
+        "        tr.RemoveAll(delegate(Track t) { List<int> k = new List<int>(t.Pts.Keys); return k.Count * step < Math.Min(p[12], total); });",
+        "        foreach (Track t in tr) Finish(t, step, p[11] / 100 * 8 / step, total);",
+        "        // as regioes maiores e mais longas ficam com as vagas",
+        "        tr.Sort(delegate(Track a, Track b) { double x = 0, y = 0; foreach (Box k in a.Full) x += Math.Sqrt(k.W * k.H); foreach (Box k in b.Full) y += Math.Sqrt(k.W * k.H); return y.CompareTo(x); });",
+        "        List<List<Track>> slots = new List<List<Track>>(); int lost = 0;",
+        "        foreach (Track t in tr)",
+        "        {",
+        "            for (int s = 0; s < max && t.Slot < 0; s++)",
+        "            {",
+        "                if (s == slots.Count) slots.Add(new List<Track>());",
+        "                if (!slots[s].Exists(delegate(Track o) { return o.F0 <= t.F1 && t.F0 <= o.F1; })) { t.Slot = s; slots[s].Add(t); }",
+        "            }",
+        "            if (t.Slot < 0) lost++;",
+        "        }",
+        "        tr.RemoveAll(delegate(Track t) { return t.Slot < 0; });",
+        "        tr.Sort(delegate(Track a, Track b) { return a.F0 != b.F0 ? a.F0.CompareTo(b.F0) : a.Slot.CompareTo(b.Slot); });",
+        "        for (int i = 0; i < tr.Count; i++) tr[i].Id = i + 1;",
+        "        StringBuilder sb = new StringBuilder(); List<string> links = new List<string>(); int nl = Links(tr, total, links);",
+        "        sb.Append(\"OK \" + slots.Count + \" \" + nl + \" \" + tr.Count + \" \" + lost + \"\\n\");",
+        "        foreach (Track t in tr) { sb.Append(\"T \" + t.Slot + \" \" + t.Id + \" \" + t.F0 + \"\\n\"); foreach (Box b in t.Full) sb.Append(N(b.X) + \" \" + N(b.Y) + \" \" + N(b.W) + \" \" + N(b.H) + \" \" + N(b.A) + \"\\n\"); }",
+        "        foreach (string l in links) sb.Append(l + \"\\n\");",
+        "        sb.Append(\"FIM\\n\"); File.WriteAllText(outp, sb.ToString());",
+        "    }",
+        "",
+        "    // Arvore minima entre as regioes visiveis; favorece as ligacoes do quadro anterior para nao piscar",
+        "    static int Links(List<Track> tr, int total, List<string> o)",
+        "    {",
+        "        List<Edge> cur = new List<Edge>(); List<string> last = new List<string>();",
+        "        for (int f = 0; f < total; f++)",
+        "        {",
+        "            List<Track> on = tr.FindAll(delegate(Track t) { return t.F0 <= f && f <= t.F1; }); List<Edge> mst = new List<Edge>();",
+        "            List<Track> inn = new List<Track>(), rest = new List<Track>(on);",
+        "            if (rest.Count > 0) { inn.Add(rest[0]); rest.RemoveAt(0); }",
+        "            while (rest.Count > 0)",
+        "            {",
+        "                double best = 1e18; Track ba = null, bb = null;",
+        "                foreach (Track a in inn) foreach (Track b in rest)",
+        "                {",
+        "                    Box p = a.Full[f - a.F0], q = b.Full[f - b.F0]; double d = Math.Sqrt((p.X - q.X) * (p.X - q.X) + (p.Y - q.Y) * (p.Y - q.Y));",
+        "                    if (Find(cur, a.Id, b.Id) >= 0) d *= 0.7;",
+        "                    if (d < best) { best = d; ba = a; bb = b; }",
+        "                }",
+        "                Edge e = new Edge(); e.A = Math.Min(ba.Id, bb.Id); e.B = Math.Max(ba.Id, bb.Id); mst.Add(e); inn.Add(bb); rest.Remove(bb);",
+        "            }",
+        "            for (int i = 0; i < cur.Count; i++) if (cur[i] != null && Find(mst, cur[i].A, cur[i].B) < 0) cur[i] = null;",
+        "            foreach (Edge e in mst) { if (Find(cur, e.A, e.B) >= 0) continue; int k = cur.IndexOf(null); if (k < 0) cur.Add(e); else cur[k] = e; }",
+        "            for (int i = 0; i < cur.Count; i++)",
+        "            {",
+        "                if (last.Count <= i) last.Add(\"0\");",
+        "                string v = \"0\"; if (cur[i] != null) { int a = cur[i].A, b = cur[i].B; v = ((tr[a - 1].Slot + 1) * 100 + tr[b - 1].Slot + 1).ToString(); }",
+        "                if (v != last[i]) { o.Add(\"L \" + i + \" \" + f + \" \" + v); last[i] = v; }",
+        "            }",
+        "        }",
+        "        return cur.Count;",
+        "    }",
+        "",
+        "    static int Find(List<Edge> l, int a, int b) { if (a > b) { int t = a; a = b; b = t; } for (int i = 0; i < l.Count; i++) if (l[i] != null && l[i].A == a && l[i].B == b) return i; return -1; }",
+        "}"
+    ];
+    // </RASTREIO_CS>
 
     var panel = buildUI(thisObj);
     try { guardHandlers(panel); } catch (eGuard) {}
