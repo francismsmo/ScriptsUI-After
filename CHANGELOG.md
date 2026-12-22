@@ -1,7 +1,22 @@
 # Mesmo Tools — histórico de versões
 
-A versão aparece no canto do cabeçalho do painel (ex.: `v2.20`). Cada alteração sobe o número: 2.13 → 2.14 → 2.15...
+A versão aparece no canto do cabeçalho do painel (ex.: `v3.00-Alfa`). Cada alteração sobe o número: 2.13 → 2.14 → 2.15...
 A versão em inglês (`MesmoTools_EN.jsx`) tem sempre o mesmo número da portuguesa.
+
+## v3.00-Alfa — 22/12/2026
+Versão de teste. A estável continua sendo a v2.20. As ferramentas novas funcionam só no Windows; o resto do painel continua funcionando no Mac.
+
+- **Nova aba Efeitos:**
+  - **Linha Central:** acha a linha central de uma imagem, texto ou shape e cria uma shape layer com um path por traço, já animada com Trim Paths. Dá para reordenar, inverter, juntar e excluir traços.
+  - **Rastreio:** segue regiões de um vídeo por cor ou movimento e desenha caixas, marcadores, ligações, grade e textos em camadas editáveis. Tem 7 presets prontos e os que você salvar.
+  - **Física:** botão que abre a janela Mesmo Fisica (física 2D com prévia ao vivo). A janela está só em português.
+  - Os painéis avulsos *Mesmo Linha Central*, *Mesmo Rastreio* e *Mesmo Física* continuam funcionando, e um edita as camadas criadas pelo outro.
+- **Instaladores do Windows** também copiam a janela do Física e ligam o modo de desenvolvedor das extensões da Adobe (CEP), porque a janela não é assinada.
+- **Correções:** o After lê escolhas encadeadas sem parênteses (`a ? b : c ? d : e`) em outra ordem. Isso podia:
+  - desenhar errado os ícones do **Align** e do **Distribute**;
+  - mandar uma expressão para a propriedade errada na aba **Expressões** (por exemplo, a de Position ir para Rotation);
+  - trocar os textos do modo **Clássico** das Curvas (entrada, saída, ambos);
+  - recarregar errado os presets salvos no **Rastreio** (o painel avulso v1.00 ainda tem esse erro).
 
 ## v2.20 — 22/12/2026
 - **Font Randomizer** (aba Animação, junto de Curvas e Explode): selecione camadas de texto e clique em **RANDOMIZE FONT**. A fonte troca a cada X frames, a partir do início da camada.

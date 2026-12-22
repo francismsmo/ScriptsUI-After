@@ -2,15 +2,16 @@
 
 Um painel só (`MesmoTools.jsx`) com tudo o que eu uso no dia a dia para acelerar o After Effects.
 
-**Versão atual: v2.20** (testada para o After Effects 2024 a 2027 / 27.0) — o número aparece no cabeçalho do painel. Veja o que mudou em cada versão no [CHANGELOG](CHANGELOG.md).
+**Versão atual: v3.00-Alfa** (versão de teste, para o After Effects 2024 a 2027 / 27.0; a estável é a v2.20) — o número aparece no cabeçalho do painel. Veja o que mudou em cada versão no [CHANGELOG](CHANGELOG.md).
 
 > **English:** `MesmoTools_EN.jsx` is the same panel with the whole interface in English. Install it the same way. See [English version](#english-version) below.
 
-O painel tem 4 abas principais, e cada uma mostra **todas as suas ferramentas ao mesmo tempo**:
+O painel tem 5 abas principais, e cada uma mostra **todas as suas ferramentas ao mesmo tempo**:
 
 - **Animação** = Curvas + Explode + Font Randomizer
 - **Camadas** = Criar + Anchor Point · Extract · Align + Batidas
 - **Comps** = Ajustes + Duplicar + 3D / Blur
+- **Efeitos** = Linha Central + Rastreio + Física (só Windows)
 - **Expressões** (lista: escolha, selecione as camadas e aplique)
 
 Com o painel largo, as ferramentas ficam lado a lado em colunas; estreito, ficam empilhadas. O botão **⇆** ao lado das abas troca entre *Auto*, *Lado a lado* e *Empilhado*. Clicar no cabeçalho de uma ferramenta recolhe ou expande ela, e o painel lembra o que ficou recolhido.
@@ -31,6 +32,9 @@ As cores ficam todas em `THEME`, no começo do arquivo (o destaque padrão é li
 | **Duplicar** | Duplica comps "a fundo": as precomps internas também viram cópias independentes. Sufixo/prefixo, buscar e trocar no nome e atualização de expressões. Organiza tudo numa pasta própria, com as precomps numa subpasta `PRECOMPS_<sufixo>`. |
 | **Explode** | Divide camadas de texto em letras, palavras, linhas, palavra específica ou regex, mantendo a posição visual de cada peça. |
 | **Font Randomizer** | Troca a fonte das camadas de texto selecionadas a cada X frames, com fontes sorteadas entre as instaladas. A letra mantém a altura em pixels e o centro da original. Tem loop até o fim da camada, volta à fonte original e um Limpar que desfaz tudo. Só texto de clique (texto em caixa é pulado). |
+| **Linha Central** | Acha a linha central de um desenho (imagem, texto ou shape) no frame atual e cria uma shape layer com um path por traço, animada com Trim Paths. |
+| **Rastreio** | Segue regiões de um vídeo por cor ou movimento e desenha caixas, marcadores, ligações, grade e textos em camadas editáveis, com presets. |
+| **Física** | Abre a janela Mesmo Fisica: física 2D com prévia ao vivo, gravada em keyframes numa cópia da comp. |
 | **Expressões** | Lista com 18 atalhos (delay, wiggle, texto, contadores, caixa reativa, 3D…). Escolha um, selecione as camadas e clique em **APLICAR**: o painel acha a propriedade certa e cria o que faltar (Slider Control, animator de texto, retângulo, 3D). Caixa reativa: selecione o texto e a shape. Encadear texto: selecione os textos na ordem. Com o **+** você adiciona as suas (nome, onde vai e o código); a lixeira exclui. |
 | **3D / Blur** | Botões de ícone Ligar/Desligar para o switch 3D ou o **Motion Blur** em todas as camadas possíveis das comps selecionadas (ou da comp aberta), opcionalmente entrando nas precomps e em camadas bloqueadas. O Motion Blur também liga a chave da própria comp, para o blur aparecer no preview e no render. Câmeras, luzes, nulls e camadas só de áudio são ignoradas no blur. |
 
@@ -49,6 +53,8 @@ Baixe o zip da versão (ou a pasta do repositório) e deixe o instalador na mesm
 
 Depois, reinicie o After Effects e abra em **Window → MesmoTools.jsx**. Todos os instaladores apagam o `CompManager_Mesmo.jsx` antigo.
 
+No Windows, os instaladores também copiam a janela do Física (`cep/com.mesmo.fisica`) para `%APPDATA%\Adobe\CEP\extensions` e ligam o modo de desenvolvedor do CEP (`PlayerDebugMode`), porque a janela não é assinada pela Adobe. Para tirar só a janela, use `Desinstalar janela do Fisica.bat`.
+
 ### Jeito manual
 
 1. Copie `MesmoTools.jsx` para a pasta de painéis do After Effects:
@@ -65,6 +71,7 @@ Funciona igual. O After 27 só roda em Windows 11 (24H2 ou mais novo) e em Mac c
 ### Gerar o zip para distribuir
 
 ```
+python3 tools/build_deteccao.py   # só se mudou algo em tools/deteccao/ (C# e PowerShell)
 python3 tools/build_en.py         # atualiza a versão em inglês
 python3 tools/build_release.py    # cria dist/MesmoTools-v<versão>.zip
 ```
@@ -98,6 +105,13 @@ Em **Position** com caminho espacial, curvas que passam do limite (tipo *Back*) 
   - Funciona com ou sem parent, em 2D e 3D, e com as dimensões da Position separadas.
 - **Anchor Point** usa o tamanho da camada no tempo atual. A compensação da posição considera escala e rotação; em camadas 3D com rotação em X/Y ou Orientation, o resultado pode deslocar um pouco.
 - **Batidas** usa o comando *Convert Audio to Keyframes* do próprio After para ler o volume, encontra os picos e depois apaga a camada temporária. Sensibilidade baixa pega só as batidas fortes; alta pega também as fracas. O intervalo mínimo evita marcadores grudados.
+
+## Efeitos: detalhes
+
+- **Linha Central** e **Rastreio** salvam quadros em PNG na pasta temporária e chamam o PowerShell do Windows, que compila e roda o código C# embutido no painel. Nada usa a internet. PC de empresa pode bloquear o PowerShell.
+- **Linha Central** lê um frame só. Três ou mais linhas emboladas, serifas e letras muito grossas pedem retoque. No máximo 300 traços.
+- **Rastreio** usa a área de trabalho da comp. O modo Movimento é para câmera parada; pessoas encostadas viram uma caixa só. Até 30 caixas e 3000 quadros. Não mude o final ` dados` do nome da camada de dados.
+- **Física** é só 2D. A gravação sai em uma cópia da comp e não acompanha mudanças feitas depois.
 
 ## Duplicar com pastas
 

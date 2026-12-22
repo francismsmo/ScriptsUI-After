@@ -7,13 +7,39 @@ rem  Instalador do Mesmo Tools para Windows
 rem  Copia o painel para "ScriptUI Panels" de TODAS as versoes
 rem  do After Effects instaladas (2024, 2025, 2026, 2027, Beta...).
 rem  Precisa de administrador porque a pasta fica em Program Files.
+rem
+rem  Antes disso, sem administrador, instala a janela do Fisica
+rem  (extensao CEP) na pasta do seu usuario e liga o modo de
+rem  desenvolvedor do CEP, porque a janela nao e assinada pela Adobe.
 rem ============================================================
 
+if /i "%~1"=="painel" goto :admin
+
+rem --- janela do Fisica: na conta de quem abriu o instalador ---
+set "CEPSRC=%~dp0com.mesmo.fisica"
+if not exist "%CEPSRC%\index.html" set "CEPSRC=%~dp0..\cep\com.mesmo.fisica"
+set "CEPDST=%APPDATA%\Adobe\CEP\extensions\com.mesmo.fisica"
+if not exist "%CEPSRC%\index.html" (
+    echo  [AVISO] Nao achei a pasta com.mesmo.fisica. Extraia o zip inteiro.
+    echo          O painel sera instalado sem a janela do Fisica.
+    pause
+    goto :admin
+)
+robocopy "%CEPSRC%" "%CEPDST%" /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 (
+    echo  [ERRO] Janela do Fisica: feche o After Effects e rode de novo.
+    pause
+    goto :admin
+)
+for %%V in (11 12) do reg add "HKCU\Software\Adobe\CSXS.%%V" /v PlayerDebugMode /t REG_SZ /d 1 /f >nul
+echo  [OK]   Janela do Fisica instalada.
+
+:admin
 rem --- pede administrador (abre de novo com permissao) ---
 net session >nul 2>&1
 if errorlevel 1 (
     echo Pedindo permissao de administrador...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath \"%~f0\" -Verb RunAs"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath \"%~f0\" -ArgumentList painel -Verb RunAs"
     exit /b
 )
 

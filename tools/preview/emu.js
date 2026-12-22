@@ -141,6 +141,7 @@
     addEventListener(e, f) { (this.listeners[e] = this.listeners[e] || []).push(f); },
     hide() { this.visible = false; queueRender(); },
     show() { this.visible = true; queueRender(); },
+    center() {}, close() {}, update() {},
     notify(ev) { if (this[ev]) this[ev](); },
     get selection() { return this._sel; },
     set selection(v) { this._sel = typeof v === "number" ? (this.items[v] || null) : v; },
@@ -665,7 +666,7 @@
     EMU.root = panel;
     const rect = host.getBoundingClientRect();
     panel.size = [Math.round(rect.width), Math.round(rect.height)];
-    const $ = { global: {}, colorPicker: () => 0xBA99FA, writeln() {}, sleep() {} };
+    const $ = { os: "Prévia no navegador", global: {}, colorPicker: () => 0xBA99FA, writeln() {}, sleep() {} };
     const alertFn = (m) => log(String(m), "alert");
     const confirmFn = (m) => { log(String(m) + "  → Sim (automático na prévia)", "alert"); return true; };
     const names = ["Panel", "Window", "ScriptUI", "Folder", "File", "app", "alert", "confirm", "$", "CompItem", "AVLayer", "ShapeLayer", "TextLayer", "CameraLayer", "LightLayer", "KeyframeEase", "MarkerValue", "PropertyValueType", "PropertyType", "KeyframeInterpolationType", "LightType", "ParagraphJustification", "LineOrientation", "thisObj"];

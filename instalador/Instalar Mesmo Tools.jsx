@@ -15,6 +15,9 @@
         na pasta de scripts do seu usuário, que o After também lê.
       - Liga "Allow Scripts to Write Files and Access Network", que o
         painel precisa para salvar curvas e expressões.
+      - No Windows, copia a janela do Física (extensão CEP) para a pasta do
+        seu usuário e liga o modo de desenvolvedor do CEP, porque a janela
+        não é assinada pela Adobe.
       - Apaga o CompManager_Mesmo.jsx antigo, se encontrar.
 */
 
@@ -101,6 +104,48 @@
         }
     }
 
+    // ---------- janela do Física (CEP, só Windows) ----------
+
+    function fisicaSource() {
+        var tries = [here.fsName + "/com.mesmo.fisica"];
+        if (here.parent) tries.push(here.parent.fsName + "/cep/com.mesmo.fisica");
+        for (var i = 0; i < tries.length; i++) {
+            if (new File(tries[i] + "/index.html").exists) return new Folder(tries[i]);
+        }
+        return null;
+    }
+
+    function copyFolder(from, to) {
+        if (!makeFolders(to)) return "não foi possível criar " + to.fsName;
+        var items = from.getFiles();
+        for (var i = 0; i < items.length; i++) {
+            var path = to.fsName + "/" + decodeURI(items[i].name);
+            if (items[i] instanceof Folder) {
+                var err = copyFolder(items[i], new Folder(path));
+                if (err) return err;
+            } else {
+                var dest = new File(path);
+                if (dest.exists && !dest.remove()) return "sem permissão para substituir " + dest.fsName;
+                if (!items[i].copy(path)) return "sem permissão para gravar " + dest.fsName;
+            }
+        }
+        return "";
+    }
+
+    // Devolve "" se deu certo, ou o motivo do erro.
+    function installFisica(src) {
+        try {
+            var err = copyFolder(src, new Folder(Folder.userData.fsName + "/Adobe/CEP/extensions/com.mesmo.fisica"));
+            if (err) return err;
+            for (var v = 11; v <= 12; v++) {
+                system.callSystem('cmd.exe /c "reg add HKCU\\Software\\Adobe\\CSXS.' + v + ' /v PlayerDebugMode /t REG_SZ /d 1 /f"');
+            }
+            return "";
+        } catch (e) {
+            return e.toString();
+        }
+    }
+
     function removeFrom(folder, names) {
         var removed = 0;
         if (!folder || !folder.exists) return 0;
@@ -173,6 +218,12 @@
     var cbOld = w.add("checkbox", undefined, "Apagar o CompManager_Mesmo.jsx antigo, se existir");
     cbOld.value = true;
 
+    var srcFisica = isWin ? fisicaSource() : null;
+    var cbFisica = w.add("checkbox", undefined, "Instalar também a janela do Física (liga o modo de desenvolvedor do CEP)");
+    cbFisica.value = !!srcFisica;
+    cbFisica.enabled = !!srcFisica;
+    if (!isWin) cbFisica.helpTip = "Só no Windows.";
+
     var appFolder = appPanelsFolder();
     var info = w.add("statictext", undefined,
         "Pasta: " + (appFolder ? appFolder.fsName : userPanelsFolder().fsName),
@@ -241,6 +292,8 @@
         }
     }
 
+    var errFisica = cbFisica.value && srcFisica ? installFisica(srcFisica) : "";
+
     var oldRemoved = 0;
     if (cbOld.value) {
         oldRemoved += removeFrom(appFolder, OLD_FILES);
@@ -250,6 +303,8 @@
     alert(
         "Mesmo Tools " + version + " instalado!\n\n" +
         "Pasta:\n" + target.fsName + "\n\n" +
+        (cbFisica.value && !errFisica ? "Janela do Física instalada.\n\n" : "") +
+        (errFisica ? "A janela do Física NÃO foi instalada:\n" + errFisica + "\n\n" : "") +
         (oldRemoved ? "CompManager_Mesmo.jsx antigo apagado.\n\n" : "") +
         (leftover ? "Atenção: tem uma cópia antiga em\n" + other.fsName +
             "\nque eu não consegui apagar. Apague à mão para o painel não aparecer duas vezes.\n\n" : "") +
